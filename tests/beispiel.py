@@ -157,6 +157,32 @@ MUENZEN = beleg(
     "GPA.3300-9999-0000-00017", "02.05.2026 14:00:00", "500 Münzen (Muster Spiel) \n(von Muster Games)", "2,99 €",
     "2,99 €", "Google Play-Guthaben", abo=False)
 
+# ---------------------------------------------------------------- ältere Mails (bis 2015 bzw. 2021)
+ALT_MUSIK = mail(
+    "18", "2015-06-14T10:21+02:00", "Ihre Google Play Musik-Bestellung vom 14.06.2015: Bestätigung Ihrer Bestellung",
+    "Vielen Dank.\n Sie haben ein Album auf Google Play gekauft.\n Bestellnummer: GPM.1234567890123456\n "
+    "Bestelldatum: 14.06.2015\n Artikel\n Preis\n Album - Muster Band: Muster Album \n 7,49 € \n Kauf eines Albums\n "
+    "Gesamt: 7,49 €\n (enthält MwSt. in Höhe von 1,20 €)\n Zahlungsart:\n MasterCard-1234\n Das von Ihnen gekaufte "
+    "Album ist jetzt zum Anhören verfügbar.")
+ALT_WALLET = mail(
+    "19", "2014-11-03T14:02+01:00", "Beleg für Ihre Google Play-Bestellung vom 03.11.2014",
+    "Vielen Dank.\n Sie haben bei Muster Software auf Google Play eingekauft.\n Bestellnummer: "
+    "12345678901234567890.1234567890123456\n Bestelldatum: 03.11.2014 14:02:00 MEZ\n Artikel\n Preis\n Jahreslizenz "
+    "(Muster Antivirus) \n 3,79 € \n Gesamt: 3,79 €\n (enthält MwSt. in Höhe von 0,00 €)\n Zahlungsart:\n "
+    "MasterCard-1234\nDa Ihr Artikel für eine sofortige Lieferung verfügbar war, haben Sie eingewilligt.")
+ALT_STORNO = mail(
+    "20", "2012-05-20T18:40+02:00", "Stornierungsbestätigung für Ihre Bestellung bei Google Play (1234567890123456)",
+    "Ihr Kauf bei Muster Studio auf Google Play wurde storniert. Alle Gebühren werden erstattet.\n Bestellnummer: "
+    "1234567890123456\nBestelldatum: 20.05.2012 09:31 AM PDT\nZahlungsart: MASTERCARD xxx-1234\n Artikel\n Preis\n "
+    "Muster Zoom\n 0,35 €\n Gesamt: 0,35 €")
+ALT_PROBE = mail(
+    "21", "2021-05-10T10:00+02:00", "Kostenloses Probeabo von Muster Verbinder endet am 12. Mai 2021",
+    "Dein kostenloses Probeabo von Muster Verbinder endet am 12. Mai 2021. Danach kostet es 11,49 €/Jahr.")
+CLOUD_PREIS_SPAET = mail(
+    "34", "2027-06-01T00:16+02:00", "Preissenkung für dein Abo „Muster Cloud“",
+    "Muster Cloud Inc. senkt den Preis für dein Abo „Muster Cloud (1 TB)“. Die Änderung gilt ab dem 20. Dezember 2027. "
+    "„1 TB“ kostet dann 39,99 €/Jahr anstelle von 44,99 €/Jahr.")
+
 # ---------------------------------------------------------------- ohne Bedeutung
 POINTS = mail("81", "2026-12-01T05:07+01:00", "Du hast bei Google Play Points das Gold-Level erreicht",
               "Herzlichen Glückwunsch, du hast das Gold-Level erreicht")

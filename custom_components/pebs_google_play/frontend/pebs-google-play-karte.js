@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.0.2";
+  const VERSION = "1.1.0";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -2803,7 +2803,7 @@
           <tr><td>Käufe</td><td>${zahlungen(kz.kaeufe || 0)} ${kz.erster_kauf ? `vom ${datum(kz.erster_kauf)} bis ${datum(kz.letzter_kauf)}` : ""}</td></tr>
           <tr><td>Abos</td><td>${zahlF(kz.abos_aktiv || 0)} laufen, ${zahlF(kz.abos_probe || 0)} im Probeabo, ${zahlF(kz.abos_gekuendigt || 0)} gekündigt, ${zahlF((kz.abos_beendet || 0) + (kz.abos_unklar || 0))} beendet</td></tr>
         </table>
-        ${unbekannt.length ? `<h3><ha-icon icon="mdi:help-rhombus-outline"></ha-icon>Nicht erkannte Mails<span class="r">${unbekannt.length}</span></h3><div class="klein">Mails von Google Play zu einem Kauf oder Abo, deren Aufbau die Integration (noch) nicht kennt – sie zählen nicht mit.</div>${unbekannt.slice(0, 20).map((u) => `<div class="zeile"><div><div class="n">${esc(u.betreff)}</div><div class="u">${datum(u.datum)}</div></div></div>`).join("")}` : ""}
+        ${unbekannt.length ? `<h3><ha-icon icon="mdi:help-rhombus-outline"></ha-icon>Nicht erkannte Mails<span class="r">${zahlF(a.unbekannt || unbekannt.length)}</span></h3><div class="klein">Mails von Google Play zu einem Kauf oder Abo, deren Aufbau die Integration (noch) nicht kennt – sie zählen nicht mit.</div>${unbekannt.slice(0, 20).map((u) => `<div class="zeile"><div><div class="n">${esc(u.betreff)}</div><div class="u">${datum(u.datum)}</div></div></div>`).join("")}` : ""}
         ${ereignisse.length ? `<h3><ha-icon icon="mdi:email-outline"></ha-icon>Zuletzt gelesene Abo-Mails</h3>${ereignisse.map((e) => `<div class="zeile"><div><div class="n">${esc(e.app || e.artikel || "Google Play")}</div><div class="u">${datum(e.datum)} · ${esc(verlaufText(e))}</div></div><div class="b">${ok(e.preis) ? eur(e.preis) : ok(e.betrag) ? eur(e.betrag) : ""}</div></div>`).join("")}` : ""}
         <h3><ha-icon icon="mdi:open-in-new"></ha-icon>Selbst nachsehen</h3>
         <div class="klein googlelinks">${linkListe([["Google Play: Bestellverlauf", LINKS.verlauf], ["Google Play: Abos", LINKS.abos], ["Google-Zahlungscenter", LINKS.zahlungen], ["YouTube: Käufe und Mitgliedschaften", LINKS.youtube], ["PayPal: Aktivitäten", LINKS.paypal]])}</div>
@@ -2834,7 +2834,8 @@
         "<b>Woher die Daten kommen:</b> Google Play schickt zu jedem Kauf, jeder Verlängerung und jedem Probeabo eine Mail – dazu Kündigungen, Erinnerungen („Testzeitraum endet“, „wird verlängert“, „Vorteile enden bald“), Preisänderungen und Antworten auf Erstattungsanträge. Diese Integration liest sie über den peBs Assistenten (dessen E-Mail-Postfach) – nur lesend und nur Mails von Google Play sowie PayPal-Belege zu Zahlungen an Google. Eine Schnittstelle, über die Google die Käufe direkt herausgibt, gibt es nicht.",
         "<b>Immer aktuell:</b> Neue Mails holt sie alle paar Stunden (einstellbar) und auf Knopfdruck im Tab „Abruf &amp; Hilfe“. Jede Mail wird nur einmal gelesen; gespeichert wird nur in Home Assistant.",
         "<b>Abos:</b> Ein Abo erkennt die Integration an der Bestellnummer, die jede Verlängerung weiterführt (…..0, …..1). Daraus ergeben sich Status (Probeabo, läuft, gekündigt – läuft noch, beendet), Preis, nächste Zahlung und die Kosten im Monat. Abos, die Google direkt abrechnet (z. B. YouTube Premium im Browser), kennt nur PayPal – sie entstehen aus der Reihe der PayPal-Belege.",
-        "<b>„keine Zahlung mehr“:</b> Eine Zahlung war fällig, aber es kam kein Beleg – vielleicht gekündigt, ohne dass eine Mail kam, oder der Beleg fehlt im Postfach. In der aufgeklappten Zeile lässt sich der Status selbst festlegen.",
+        "<b>„keine Zahlung mehr“:</b> Eine Zahlung war fällig, aber es kam kein Beleg – vielleicht gekündigt, ohne dass eine Mail kam, oder der Beleg fehlt im Postfach. Nach 90 Tagen ohne Zahlung gilt das Abo als „beendet – keine Zahlung mehr“ (neu in 1.1.0). In der aufgeklappten Zeile lässt sich der Status selbst festlegen.",
+        "<b>Auch ältere Mails (neu in 1.1.0):</b> Belege bis 2012 zurück (auch Google Play Musik und die alten Bestellnummern von Google Wallet), Stornierungen und ganz mit Play-Guthaben bezahlte Käufe. Kostenlose „Käufe“ (0,00 €) zählen nicht.",
         "<b>Kontoauszüge:</b> peBs Kontoauszüge holt die Belege von hier (Dienst <code>kaeufe</code>) und zeigt an jeder Abbuchung von Google, was gekauft wurde.",
         "<b>Speichern:</b> Der gedrückte Knopf blinkt „Wird gespeichert …“ und zeigt danach „✓ Gespeichert“ – klappt es nicht, steht dort rot „✗ Nicht gespeichert“ mit dem Grund darunter.",
         "<b>Markieren und kopieren:</b> Texte und Zahlen lange antippen (Handy, Tablet) oder mit der Maus ziehen bzw. doppelt klicken – dann wie gewohnt kopieren. Bestellnummer und PayPal-Code haben ein eigenes Kopier-Symbol. Solange etwas markiert ist, aktualisiert sich die Karte nicht.",
@@ -2857,7 +2858,7 @@
           "Kündigen geht nur bei Google Play selbst: „Google Play: Abos“ öffnet die Liste deiner Abos (YouTube Premium aus dem Browser: „YouTube: Mitgliedschaften“).",
         ],
         kaeufe: [
-          "Alle Zahlungen an Google – Abos, einzelne Käufe, In-App-Käufe, Käufe der Familie, auch ganz mit Play-Guthaben bezahlte (neu in 1.0.2; ohne Abbuchung vom Konto, Betrag = Preis) – und Erstattungen. Filter nach Jahr und Art, Suche nach App, Artikel, Bestellnummer, PayPal-Code oder Betrag; oben Anzahl und Summe der Auswahl.",
+          "Alle Zahlungen an Google – Abos, einzelne Käufe, In-App-Käufe, Käufe der Familie, auch ganz mit Play-Guthaben bezahlte (neu in 1.1.0; ohne Abbuchung vom Konto, Betrag = Preis) – und Erstattungen. Filter nach Jahr und Art, Suche nach App, Artikel, Bestellnummer, PayPal-Code oder Betrag; oben Anzahl und Summe der Auswahl.",
           "Aufgeklappt: App, Entwickler, Artikel, Preis (auch der Teil mit Play-Guthaben), Käufer, Stand einer Erstattung, Bestellnummer und PayPal-Transaktionscode zum Kopieren und Links zum Bestellverlauf, Zahlungscenter, PayPal und zur Mail in Gmail.",
         ],
         hinweise: [

@@ -14,6 +14,7 @@ Ohne Home Assistant testbar.
 from __future__ import annotations
 
 import re
+from collections import Counter
 from typing import Any
 
 from .google import _app_kurz, produkt
@@ -23,6 +24,7 @@ STATUS = {"probe": "Probeabo", "aktiv": "läuft", "gekuendigt": "gekündigt", "b
           "unklar": "keine Zahlung mehr"}
 ABO_ARTEN = ("abo", "verlaengerung", "probe_ende", "aenderung")
 # so lange nach der erwarteten Zahlung gilt ein Abo noch als laufend (Google bucht manchmal ein paar Tage später)
+UNKLAR_TAGE = 90  # so lange nach der fälligen Zahlung heißt es „keine Zahlung mehr“, danach „beendet“
 SPIELRAUM_TAGE = {"Woche": 4, "Monat": 10, "Quartal": 15, "Jahr": 25}
 _ALLGEMEIN = {"app", "apps", "the", "der", "die", "das", "und", "and", "for", "fur", "fuer", "mit", "with", "pro",
               "plus", "premium", "von", "by"}
@@ -77,15 +79,23 @@ def _zahlung_aus(x: dict[str, Any]) -> dict[str, Any]:
 
 
 def _passendes(abos: dict[str, dict[str, Any]], e: dict[str, Any], tage_davor: int = 400) -> dict[str, Any] | None:
-    """Abo der App, das zur Zeit des Ereignisses lief (oder zuletzt begann)."""
+    """Abo der App, das zur Zeit des Ereignisses lief (oder zuletzt begann). Ein Jahresabo läuft auch dann noch, wenn
+    ein Beleg im Postfach fehlt (bis gut zwei Jahre nach dem letzten) oder ein angekündigter Termin noch kommt; ein
+    gekündigtes, schon beendetes Abo nicht mehr."""
     n = app_norm(e.get("app"))
     kandidaten = []
     for a in abos.values():
         if not any(aehnlich(n, m) for m in a["namen"]):
             continue
+        k = a.get("kuendigung")
+        if k and (k.get("ende") or "9999") < e["datum"]:
+            continue
         beginn = a.get("_beginn") or "9999"
         letzte = a.get("_letzte") or beginn
-        if beginn <= plus_tage(e["datum"], 3) and tage(letzte, e["datum"]) <= tage_davor:
+        abstand = tage(letzte, e["datum"])
+        laeuft = (abstand <= tage_davor or "Jahr" in (a.get("zyklus") or "") and abstand <= 800
+                  or any((t.get("termin") or "") >= plus_tage(e["datum"], -40) for t in a["termine"]))
+        if beginn <= plus_tage(e["datum"], 3) and laeuft:
             kandidaten.append((beginn, a["id"], a))
     return max(kandidaten)[2] if kandidaten else None
 
@@ -218,7 +228,10 @@ def _erwartet(a: dict[str, Any], heute: str) -> str | None:
     if angekuendigt:
         return max(angekuendigt)
     if letzte and a["zyklus"]:
-        tag_im_monat = int(min(z["datum"] for z in a["zahlungen"])[8:10]) if a["zyklus"] in ("Monat", "Jahr") else None
+        tag_im_monat = None
+        if a["zyklus"] in ("Monat", "Jahr"):  # üblicher Tag der letzten Zahlungen (Google verschiebt ihn manchmal)
+            tage_liste = [z["datum"][8:10] for z in sorted(a["zahlungen"], key=lambda z: z["datum"])[-3:]]
+            tag_im_monat = int(Counter(tage_liste).most_common(1)[0][0])
         return plus_zyklus(letzte, a["zyklus"], 1, tag_im_monat)
     return None
 
@@ -256,6 +269,7 @@ def bewerten(a: dict[str, Any], heute: str) -> dict[str, Any]:
         kuendigung = None  # nach der Kündigung wieder bezahlt (neu abgeschlossen)
     naechste = None
     ende = None
+    ohne_zahlung = False  # fällige Zahlung kam nicht (ohne Kündigungsmail)
     ersetzt = a.get("ersetzt")
     if ersetzt and not [z for z in zahlungen if z["datum"] > ersetzt["datum"]]:
         status, ende = "beendet", ersetzt["datum"]
@@ -273,14 +287,21 @@ def bewerten(a: dict[str, Any], heute: str) -> dict[str, Any]:
     elif zahlungen or a["termine"]:
         naechste = _erwartet(a, heute)
         if naechste and naechste < heute and tage(naechste, heute) > _spielraum(zyklus):
-            status, ende = "unklar", naechste
-            naechste = None
+            # länger als UNKLAR_TAGE ohne die fällige Zahlung: beendet (nur kurz danach „keine Zahlung mehr“)
+            status = "unklar" if tage(naechste, heute) <= UNKLAR_TAGE else "beendet"
+            ende, naechste, ohne_zahlung = naechste, None, True
         elif not naechste:
-            status = "aktiv" if letzte and tage(letzte, heute) <= 35 else "unklar"
+            if letzte and tage(letzte, heute) <= 35:
+                status = "aktiv"
+            else:
+                status = "unklar" if letzte and tage(letzte, heute) <= UNKLAR_TAGE + 35 else "beendet"
+                ohne_zahlung = True
         else:
             status = "aktiv"
     else:
-        status = "unklar"
+        juengstes = max((e["datum"] for e in a["ereignisse"]), default=None)
+        status = "unklar" if juengstes and tage(juengstes, heute) <= 400 else "beendet"
+        ohne_zahlung = True
     if a.get("eigen_status"):
         status = a["eigen_status"]
         if status in ("beendet", "gekuendigt"):
@@ -304,7 +325,9 @@ def bewerten(a: dict[str, Any], heute: str) -> dict[str, Any]:
     return {
         "id": a["id"], "name": name, "app": a["app"], "artikel": a["artikel"], "entwickler": a["entwickler"],
         "quelle": a["quelle"], "nr": a["nr"], "status": status,
-        "status_text": "ersetzt" if ersetzt and status == "beendet" and not a.get("eigen_status") else STATUS[status],
+        "status_text": ("ersetzt" if ersetzt and status == "beendet" and not a.get("eigen_status")
+                        else "beendet – keine Zahlung mehr" if ohne_zahlung and status == "beendet"
+                        and not a.get("eigen_status") else STATUS[status]),
         "ersetzt_durch": ersetzt["durch"] if ersetzt and status == "beendet" else None,
         "beginn": beginn, "ende": ende, "naechste": naechste if status in ("aktiv", "probe") else None,
         "probe_ende": probe.get("probe_ende") if probe else None,

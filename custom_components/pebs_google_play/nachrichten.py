@@ -114,7 +114,8 @@ def _zusammenfassung(text: str) -> tuple[float | None, str, str | None]:
 
 
 def probe_erinnerung(mail: dict[str, Any], betreff: str, text: str) -> dict[str, Any] | None:
-    m = re.match(r"Dein Testzeitraum für (.+) endet am (.+)$", betreff)
+    m = (re.match(r"Dein Testzeitraum für (.+) endet am (.+)$", betreff)
+         or re.match(r"Kostenloses Probeabo von (.+) endet am (.+)$", betreff))  # bis 2021
     if not m:
         return None
     app = m.group(1).strip()
@@ -199,6 +200,11 @@ def abo_wechsel(mail: dict[str, Any], betreff: str, text: str) -> dict[str, Any]
 
 
 def erstattung(mail: dict[str, Any], betreff: str, text: str) -> dict[str, Any] | None:
+    if re.match(r"Stornierungsbestätigung", betreff):  # bis 2015: „… wurde storniert. Alle Gebühren werden erstattet.“
+        g = re.search(r"Gesamt\s*:?\s*(\d[\d.,]*\s*€)", text)
+        w = re.search(r"Ihr Kauf bei (.+?) auf Google Play wurde storniert", text)
+        return _basis(mail, "erstattung", betrag=_preis_zyklus(g.group(1))[0] if g else None, nr=_nummer(text),
+                      entwickler=w.group(1).strip() if w else "")
     if not re.search(r"Erstattung|refund", betreff, re.I):
         return None
     b = re.search(r"in Höhe von\s+(.{1,20}?€)", text)
@@ -235,6 +241,8 @@ def ohne_bedeutung(mail: dict[str, Any]) -> bool:
     text = _flach(mail.get("text"))[:600]
     if re.search(r"Play Points für Play-Guthaben eingelöst|redeemed Google Play Points", text, re.I):
         return True
+    if re.search(r"(?:Gesamt|Total)\s*:?\s*(?:0,00\s*€|€\s*0[.,]00)", _flach(mail.get("text"))):
+        return True  # kostenloser „Kauf“ (Gratis-Album, Aktion) – kein Geld
     return bool(_OHNE_BEDEUTUNG.search(betreff)) or not _KAUF.search(betreff)
 
 

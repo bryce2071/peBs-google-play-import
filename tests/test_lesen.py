@@ -103,3 +103,19 @@ def test_nur_mit_guthaben_bezahlt():
         0.0, 2.99, 2.99, "Google Play-Guthaben", "guthaben", "kauf")
     # für peBs Kontoauszüge bleibt es ohne Beleg (keine Abbuchung)
     assert google.mail_lesen("play", b.MUENZEN) is None
+
+
+def test_alte_belege_und_stornierung():
+    art, x = mail_lesen("play", b.ALT_MUSIK)
+    assert art == "beleg" and (x["nr"], x["datum"], x["betrag"], x["art"]) == ("GPM.1234567890123456", "2015-06-14",
+                                                                                7.49, "kauf")
+    assert "Muster Album" in x["artikel"] and "1234" in x["zahlung"]
+    art, x = mail_lesen("play", b.ALT_WALLET)
+    assert art == "beleg" and (x["nr"], x["datum"], x["betrag"], x["artikel"], x["app"]) == (
+        "12345678901234567890.1234567890123456", "2014-11-03", 3.79, "Jahreslizenz", "Muster Antivirus")
+    art, e = mail_lesen("play", b.ALT_STORNO)
+    assert art == "ereignis" and (e["art"], e["nr"], e["betrag"], e["entwickler"]) == (
+        "erstattung", "1234567890123456", 0.35, "Muster Studio")
+    art, e = mail_lesen("play", b.ALT_PROBE)
+    assert art == "ereignis" and (e["art"], e["app"], e["ende"]) == ("probe_erinnerung", "Muster Verbinder",
+                                                                     "2021-05-12")

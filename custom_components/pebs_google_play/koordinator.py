@@ -172,9 +172,9 @@ class GooglePlay:
         if neu or d.get("leser") != leser_version():
             d.update({"belege": {}, "ereignisse": {}, "gelesen": {}, "unbekannt": {}, "leser": leser_version()})
         if d.get("erkennung") != ERKENNUNG_VERSION:
-            # Erkennung erweitert: nur die bisher unbekannten Mails noch einmal lesen
-            for uid in d.get("unbekannt") or {}:
-                d["gelesen"].pop(uid, None)
+            # Erkennung erweitert: nur die Mails noch einmal lesen, die bisher nichts ergaben (unbekannt oder ohne
+            # Bedeutung) – nicht alle
+            d["gelesen"] = {uid: i for uid, i in d["gelesen"].items() if i}
             d.update({"unbekannt": {}, "erkennung": ERKENNUNG_VERSION})
         neue_belege, neue, gelesen, fehler = 0, 0, 0, None
         try:

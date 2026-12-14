@@ -8,7 +8,7 @@ from . import google
 
 DOMAIN = "pebs_google_play"
 NAME = "peBs Google Play"
-VERSION = "1.0.2"
+VERSION = "1.1.0"
 REPO = "https://github.com/bryce2071/peBs-google-play-import"
 
 SPEICHER_VERSION = 1
@@ -16,7 +16,7 @@ SPEICHER_VERSION = 1
 # google.LESER_VERSION (Belege) alles neu gelesen
 NACHRICHTEN_VERSION = 1
 # Erkennung erweitert, ohne dass Gelesenes falsch wäre: nur die bisher unbekannten Mails werden noch einmal gelesen
-ERKENNUNG_VERSION = 2  # 2: nur mit Play-Guthaben bezahlte Käufe
+ERKENNUNG_VERSION = 3  # 2: nur mit Play-Guthaben bezahlte Käufe; 3: alte Belege (bis 2015), Stornierungen
 
 STATIC_URL = f"/{DOMAIN}_dateien"
 KARTE_URL = f"{STATIC_URL}/pebs-google-play-karte.js?v={VERSION}"
@@ -38,7 +38,7 @@ RUNDEN = 60  # höchstens so viele Abrufe je Quelle und Lauf (beim ersten Lauf d
 TEXT_LAENGE = 5000
 START_S = 180  # erster Abruf nach dem Start
 WARTEN_S = 25  # so lange wartet der Dienst mit „warten“ auf das Ergebnis, dann läuft der Abruf im Hintergrund weiter
-UNBEKANNT_MAX = 60
+UNBEKANNT_MAX = 500  # gespeichert; die Karte bekommt die neuesten 100
 
 CONF_INTERVALL = "intervall_stunden"
 CONF_AB = "mails_ab"

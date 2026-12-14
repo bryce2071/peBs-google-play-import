@@ -131,3 +131,20 @@ def test_kauf_mit_guthaben_zaehlt_mit_preis():
     assert (k["produkt"], k["betrag"], k["gesamt"], aw.wert(k)) == ("Muster Spiel – 500 Münzen", 0.0, 2.99, 2.99)
     assert erg["kennzahlen"]["ausgaben_jahr"] == 2.99
     assert erg["ausgaben"]["monate"][-1] == {"monat": "2026-05", "abos": 0.0, "kaeufe": 2.99}
+
+
+def test_ohne_zahlung_lange_vorbei_ist_beendet():
+    belege, ereignisse = gelesen(play=[], paypal=b.VIDEO)
+    video = aw.berechnen(belege, ereignisse, "2027-01-02")["abos"][0]
+    assert (video["status"], video["status_text"]) == ("unklar", "keine Zahlung mehr")
+    video = aw.berechnen(belege, ereignisse, "2027-06-01")["abos"][0]
+    assert (video["status"], video["status_text"], video["ende"]) == ("beendet", "beendet – keine Zahlung mehr",
+                                                                     "2026-12-12")
+
+
+def test_jahresabo_ohne_beleg_bekommt_spaete_preisaenderung():
+    belege, ereignisse = gelesen(play=[b.CLOUD_ABO, b.CLOUD_ERINNERUNG, b.CLOUD_PREIS, b.CLOUD_PREIS_SPAET], paypal=[])
+    erg = aw.berechnen(belege, ereignisse, "2027-06-10")
+    assert len(erg["abos"]) == 1  # kein zweites Abo nur aus der Preismail
+    cloud = erg["abos"][0]
+    assert (cloud["preis_neu"], cloud["preis_ab"]) == (39.99, "2027-12-20")

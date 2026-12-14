@@ -75,7 +75,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             if t == "abruf":  # live
                 return gp.abruf()
             if t == "unbekannt":
-                return sorted(gp.daten.get("unbekannt", {}).values(), key=lambda x: x["datum"], reverse=True)
+                return sorted(gp.daten.get("unbekannt", {}).values(), key=lambda x: x["datum"], reverse=True)[:100]
             return erg.get(t)
 
         return {t: teil(t) for t in teile}
