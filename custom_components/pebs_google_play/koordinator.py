@@ -9,7 +9,8 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+from homeassistant.core import Event, HomeAssistant
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later, async_track_time_change, async_track_time_interval
@@ -105,6 +106,8 @@ class GooglePlay:
         self._abmelden.append(async_track_time_interval(self.hass, self._zeitplan, dt.timedelta(hours=stunden)))
         # Tage bis zum Ende eines Probeabos usw. ändern sich jeden Tag
         self._abmelden.append(async_track_time_change(self.hass, self._neuer_tag, hour=0, minute=7, second=0))
+        # Beim Beenden von Home Assistant den Abruf abbrechen – das Gelesene ist nach jeder Runde gespeichert
+        self._abmelden.append(self.hass.bus.async_listen(EVENT_HOMEASSISTANT_STOP, self._beim_beenden))
 
     async def async_stop(self) -> None:
         for ab in self._abmelden:
@@ -116,6 +119,11 @@ class GooglePlay:
 
     async def _neuer_tag(self, _jetzt: Any = None) -> None:
         await self.async_berechnen("Neuer Tag")
+
+    async def _beim_beenden(self, _ereignis: Event | None = None) -> None:
+        if self._task and not self._task.done():
+            self._task.cancel()
+        self._speichern_spaeter()
 
     # ------------------------------------------------------------------ Abruf über den peBs Assistenten
 
@@ -133,8 +141,9 @@ class GooglePlay:
                 "intervall_h": int(self.opt.get(CONF_INTERVALL) or 3), "ab": self.opt.get(CONF_AB)}
 
     async def _zeitplan(self, _jetzt: Any = None) -> None:
-        if self.verfuegbar():
-            await self.async_holen("Zeitplan", warten=True, zeitlimit=None)
+        # nicht auf das Ende warten: ein langer erster Abruf soll nichts aufhalten (auch nicht das Beenden)
+        if self.verfuegbar() and not self.hass.is_stopping:
+            await self.async_holen("Zeitplan")
 
     async def async_holen(self, grund: str, neu: bool = False, warten: bool = False,
                           zeitlimit: float | None = WARTEN_S) -> dict[str, Any]:
@@ -143,6 +152,8 @@ class GooglePlay:
         if not self.verfuegbar():
             return {"ok": False, "fehler": "Der peBs Assistent mit E-Mail-Postfach ist nicht eingerichtet – über ihn "
                                            "kommen die Mails.", **self.abruf()}
+        if self.hass.is_stopping:
+            return {"ok": False, "fehler": "Home Assistant wird gerade beendet.", **self.abruf()}
         if not self._task or self._task.done():
             self._task = self.entry.async_create_background_task(self.hass, self._lauf(grund, neu), f"{DOMAIN}_abruf")
             async_dispatcher_send(self.hass, SIGNAL_NEU)
@@ -162,6 +173,8 @@ class GooglePlay:
         try:
             for quelle, such in SUCHEN.items():
                 for _runde in range(RUNDEN):
+                    if self.hass.is_stopping:
+                        break
                     antwort = await self.hass.services.async_call(
                         ASSISTENT_DOMAIN, ASSISTENT_POSTFACH,
                         {"suche": such["suche"], "absender": such["absender"], "ab": self.opt.get(CONF_AB),
@@ -191,11 +204,13 @@ class GooglePlay:
                                                        "betreff": " ".join(str(mail.get("betreff") or "").split())
                                                        [:140]}
                     gelesen += len(mails)
+                    self._speichern_spaeter()  # Fortschritt sichern – ein Neustart fängt nicht von vorn an
                     if len(mails) < PAKET:
                         break
-                if fehler:
+                if fehler or self.hass.is_stopping:
                     break
         except asyncio.CancelledError:
+            self._speichern_spaeter()
             raise
         except Exception as err:  # noqa: BLE001 – ohne Postfach geht es mit den gespeicherten Mails weiter
             _LOGGER.warning("Google-Play-Mails nicht abrufbar: %s", err)
