@@ -1,0 +1,51 @@
+"""Konstanten von peBs Google Play."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from . import google
+
+DOMAIN = "pebs_google_play"
+NAME = "peBs Google Play"
+VERSION = "1.0.0"
+REPO = "https://github.com/bryce2071/peBs-google-play-import"
+
+SPEICHER_VERSION = 1
+# Lesen der übrigen Mails (nachrichten.py): erhöhen, wenn gespeicherte Ereignisse falsch wären – dann wird zusammen mit
+# google.LESER_VERSION (Belege) alles neu gelesen
+NACHRICHTEN_VERSION = 1
+
+STATIC_URL = f"/{DOMAIN}_dateien"
+KARTE_URL = f"{STATIC_URL}/pebs-google-play-karte.js?v={VERSION}"
+SIGNAL_NEU = f"{DOMAIN}_neu"
+# nach neuen Belegen: andere Integrationen (peBs Kontoauszüge) holen sie über den Dienst „kaeufe“
+EREIGNIS_NEU = f"{DOMAIN}_neue_belege"
+
+# Die Mails kommen über den peBs Assistenten (sein Postfach): nur lesend, nur diese Absender
+ASSISTENT_DOMAIN = "pebs_assistent"
+ASSISTENT_POSTFACH = "postfach_lesen"
+SUCHEN: dict[str, dict[str, Any]] = {
+    # alle Mails von Google Play – Belege, Kündigungen, Probeabos, Erinnerungen, Preisänderungen, Erstattungen
+    "play": {"suche": "from:googleplay-noreply@google.com", "absender": ["googleplay-noreply@google.com"]},
+    # PayPal-Belege zu Zahlungen an Google (Transaktionscode; Abos, die Google direkt abrechnet) – wie in google.py
+    "paypal": google.SUCHEN["paypal"],
+}
+PAKET = 20  # Mails je Abruf beim Assistenten (große Belege – lieber mehrere kleine Abrufe)
+RUNDEN = 60  # höchstens so viele Abrufe je Quelle und Lauf (beim ersten Lauf dauert das ein paar Minuten)
+TEXT_LAENGE = 5000
+START_S = 180  # erster Abruf nach dem Start
+WARTEN_S = 25  # so lange wartet der Dienst mit „warten“ auf das Ergebnis, dann läuft der Abruf im Hintergrund weiter
+UNBEKANNT_MAX = 60
+
+CONF_INTERVALL = "intervall_stunden"
+CONF_AB = "mails_ab"
+STANDARD: dict[str, Any] = {CONF_INTERVALL: 3, CONF_AB: "2012-01-01"}
+
+DIENST_AKTUALISIEREN = "aktualisieren"
+DIENST_DATEN = "daten"
+DIENST_KAEUFE = "kaeufe"
+DIENST_ANTWORT = "antwort"
+DIENST_ABO = "abo"
+TEILE = ("kennzahlen", "abos", "kaeufe", "ausgaben", "termine", "hinweise", "ereignisse", "abruf", "unbekannt")
+ABO_STATUS = ("aktiv", "probe", "gekuendigt", "beendet")

@@ -1,0 +1,67 @@
+aktualisieren:
+  fields:
+    neu:
+      default: false
+      selector:
+        boolean:
+    warten:
+      default: false
+      selector:
+        boolean:
+daten:
+  fields:
+    teile:
+      selector:
+        select:
+          multiple: true
+          options:
+            - "kennzahlen"
+            - "abos"
+            - "kaeufe"
+            - "ausgaben"
+            - "termine"
+            - "hinweise"
+            - "ereignisse"
+            - "abruf"
+            - "unbekannt"
+kaeufe:
+  fields:
+    ab:
+      selector:
+        date:
+antwort:
+  fields:
+    hinweis_id:
+      required: true
+      selector:
+        text:
+    antwort:
+      required: true
+      selector:
+        select:
+          options:
+            - "erledigt"
+            - "ignorieren"
+            - "spaeter"
+            - "wieder"
+abo:
+  fields:
+    id:
+      required: true
+      selector:
+        text:
+    status:
+      selector:
+        select:
+          options:
+            - "aktiv"
+            - "probe"
+            - "gekuendigt"
+            - "beendet"
+    notiz:
+      selector:
+        text:
+    zuruecksetzen:
+      default: false
+      selector:
+        boolean:

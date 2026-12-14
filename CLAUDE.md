@@ -1,0 +1,28 @@
+# Hinweise für Claude
+
+## Versionsnummern und Releases
+
+- Jede Änderung an `custom_components/` bekommt eine neue Versionsnummer `x.y.z`: Fehlerbehebung → z, neue Funktion → y, große Umstellung → x.
+- Die Nummer steht an diesen Stellen und muss überall gleich sein (der Test `tests/test_paket.py` prüft das):
+  - `custom_components/pebs_google_play/manifest.json` („version“)
+  - `custom_components/pebs_google_play/const.py` (`VERSION`)
+  - `custom_components/pebs_google_play/frontend/pebs-google-play-karte.js` (`VERSION`)
+- Nach dem Push auf `main` legt die Action „Release“ (`.github/workflows/release.yml`) Tag und GitHub-Release mit dieser Nummer an (ohne „v“, z. B. `1.0.0`). Die Commit-Texte seit dem letzten Release werden zu den Release-Notes – deshalb als Betreff „x.y.z: Was ist neu“ und darunter kurz auf Deutsch, was sich ändert.
+- Ohne neue Nummer gibt es kein Release, und der Marketplace in Home Assistant bietet kein Update an. Tags und Releases nicht von Hand anlegen oder verschieben.
+- In Home Assistant installieren: warten, bis GitHub das Release zeigt (`git ls-remote --tags origin`), dann im Marketplace `update_information` und `download` für dieses Repo, danach Home Assistant neu starten.
+
+## Datenschutz
+
+- Das Repo ist öffentlich: keine echten Mails, Apps, Artikel, Beträge, Daten, Bestellnummern, PayPal-Codes, Namen, Mailadressen oder Kartenendungen in Code, Tests, Kommentaren oder Commits. Tests nutzen die erfundenen Mails in `tests/beispiel.py` (Muster VPN, Musterapp, Muster Cloud …).
+- Die Integration liest nur – über `pebs_assistent.postfach_lesen` – und speichert keine Zugangsdaten, Mailadressen oder Kontonummern.
+- Diagnose nur mit Anzahlen (keine Apps, Beträge, Betreffzeilen).
+
+## Aufbau
+
+- Reine Logik ohne Home Assistant (testbar mit `python -m pytest tests`): `google.py` (Belege von Google Play und PayPal lesen, zusammenführen – **gleiche Datei wie in peBs Kontoauszüge**, dort beim nächsten Release mitziehen; Änderungen am Lesen: `google.LESER_VERSION` erhöhen), `nachrichten.py` (Mitteilungen ohne Zahlung: Kündigung, Erinnerungen, „wieder abonniert“, Abo-Wechsel, Preisänderung, Erstattung; `ohne_bedeutung`; Änderungen: `const.NACHRICHTEN_VERSION` erhöhen), `lesen.py` (eine Mail → Beleg, Ereignis, Info oder unbekannt; `leser_version()`), `abos.py` (Abos sammeln und bewerten), `auswertung.py` (Käufe, Ausgaben, Hinweise, Termine, Kennzahlen; `berechnen`), `hilfen.py`.
+- Home-Assistant-Teil: `koordinator.py` (Abruf, Speicher, Auswertung, Antworten, eigener Status), `config_flow.py`, `sensor.py`, `button.py`, `calendar.py`, `diagnostics.py`, Karte in `frontend/`.
+- Abruf: `koordinator._lauf` ruft `pebs_assistent.postfach_lesen` in Paketen (`suche`, `ab` – ohne `ab` liest der Assistent nur ein Jahr zurück –, `bekannte`, `max`, `text_len`, `textart: einfach`; Antwort `ok`, `mails` [uid, datum, von, betreff, text], `ordner`). Ändert sich das im Assistenten, hier mitziehen. Wechselt `leser_version()`, werden alle Mails neu gelesen.
+- Abos (`abos.py`): Play-Belege nach der Bestellnummer ohne „..N“ (`basis_nr`); Ereignisse mit Nummer gehören zu diesem Abo, ohne Nummer zum Abo derselben App, das damals lief (`_passendes`, `aehnlich`); PayPal-Reihen als `pp:<Schlüssel>`. Ein neues Abo derselben App mit Beleg „aenderung“ ersetzt das ältere (`_ersetzt`). Eigener Status: `anpassungen.abos[id]`.
+- Die Karte bekommt das Ergebnis über den Dienst `daten` (`abruf` und `unbekannt` live). Neue Felder in der Karte mit `?.`/`ok()` absichern. Die Bausteine PebsSpeichern, PebsAktualisieren, PebsLeeren, PebsMarkieren und PebsWeitergeben sind dieselben wie in den anderen peBs-Karten – Änderungen dort übernehmen.
+- Andere Integrationen nutzen `pebs_google_play.kaeufe` mit `return_response` (Antwort `ok`, `leser`, `stand`, `anzahl`, `belege` wie von `google.py` gelesen) und das Ereignis `pebs_google_play_neue_belege`. peBs Kontoauszüge (ab 1.18) holt seine Google-Belege von hier – ändern sich Felder oder Antwort, dort (`koordinator._google_lauf`) mitziehen.
+- Neue Funktionen in der Karte in der passenden zugeklappten Erklärung („So funktioniert's“ des Tabs bzw. „Wichtig zu wissen“) beschreiben.

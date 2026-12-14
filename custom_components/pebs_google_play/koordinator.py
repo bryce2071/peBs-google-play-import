@@ -1,0 +1,273 @@
+"""Abruf der Mails über den peBs Assistenten, Speicher, Auswertung und Eingaben."""
+
+from __future__ import annotations
+
+import asyncio
+import copy
+import datetime as dt
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_call_later, async_track_time_change, async_track_time_interval
+from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
+
+from . import auswertung
+from .const import (
+    ASSISTENT_DOMAIN,
+    ASSISTENT_POSTFACH,
+    CONF_AB,
+    CONF_INTERVALL,
+    DOMAIN,
+    EREIGNIS_NEU,
+    NAME,
+    PAKET,
+    REPO,
+    RUNDEN,
+    SIGNAL_NEU,
+    SPEICHER_VERSION,
+    STANDARD,
+    START_S,
+    SUCHEN,
+    TEXT_LAENGE,
+    UNBEKANNT_MAX,
+    VERSION,
+    WARTEN_S,
+)
+from .lesen import leser_version, mail_lesen
+
+_LOGGER = logging.getLogger(__name__)
+
+LEER: dict[str, Any] = {
+    "belege": {},  # id → Beleg (google.py: Play und PayPal, mit Geld)
+    "ereignisse": {},  # id → Ereignis (nachrichten.py; Probeabo-Anmeldungen aus google.play_lesen)
+    "gelesen": {},  # uid → id oder "" (gelesene Mails, auch solche ohne Bedeutung)
+    "unbekannt": {},  # uid → {datum, betreff}: Mails von Google Play zu Käufen, die nicht gelesen werden konnten
+    "leser": "",  # Version des Lesens – ändert sie sich, wird alles neu gelesen
+    "abruf": {},  # zeit, fehler, grund, neu_zuletzt, gelesen_zuletzt
+    "anpassungen": {"abos": {}},  # id → {status, notiz}
+    "antworten": {},  # Hinweis-Kennung → {antwort, bis, zeit}
+}
+
+
+def _leer() -> dict[str, Any]:
+    return copy.deepcopy(LEER)
+
+
+class GooglePlay:
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        self.hass = hass
+        self.entry = entry
+        self.speicher: Store[dict[str, Any]] = Store(hass, SPEICHER_VERSION, f"{DOMAIN}.daten")
+        self.daten: dict[str, Any] = _leer()
+        self.ergebnis: dict[str, Any] | None = None
+        self._task: asyncio.Task[dict[str, Any]] | None = None
+        self._sperre = asyncio.Lock()
+        self._abmelden: list[Any] = []
+
+    # ------------------------------------------------------------------ Grundlagen
+
+    @property
+    def opt(self) -> dict[str, Any]:
+        return {**STANDARD, **(self.entry.options or {})}
+
+    def geraet_info(self) -> DeviceInfo:
+        return DeviceInfo(identifiers={(DOMAIN, self.entry.entry_id)}, name=NAME, manufacturer="peBs",
+                          model="Käufe und Abos aus Google Play", sw_version=VERSION,
+                          entry_type=DeviceEntryType.SERVICE, configuration_url=REPO)
+
+    def heute(self) -> str:
+        return dt_util.now().date().isoformat()
+
+    def _jetzt(self) -> str:
+        return dt_util.now().isoformat(timespec="seconds")
+
+    async def async_laden(self) -> None:
+        gespeichert = await self.speicher.async_load() or {}
+        daten = _leer()
+        for k, v in gespeichert.items():
+            if k in daten and isinstance(v, type(daten[k])):
+                daten[k] = v
+        daten["anpassungen"].setdefault("abos", {})
+        self.daten = daten
+
+    def _speichern_spaeter(self) -> None:
+        self.speicher.async_delay_save(lambda: self.daten, 10)
+
+    async def async_start(self) -> None:
+        self.entry.async_create_background_task(self.hass, self.async_berechnen("Start"), f"{DOMAIN}_start")
+        self._abmelden.append(async_call_later(self.hass, START_S, self._zeitplan))
+        stunden = max(1, int(self.opt.get(CONF_INTERVALL) or 3))
+        self._abmelden.append(async_track_time_interval(self.hass, self._zeitplan, dt.timedelta(hours=stunden)))
+        # Tage bis zum Ende eines Probeabos usw. ändern sich jeden Tag
+        self._abmelden.append(async_track_time_change(self.hass, self._neuer_tag, hour=0, minute=7, second=0))
+
+    async def async_stop(self) -> None:
+        for ab in self._abmelden:
+            ab()
+        self._abmelden.clear()
+        if self._task and not self._task.done():
+            self._task.cancel()
+        await self.speicher.async_save(self.daten)
+
+    async def _neuer_tag(self, _jetzt: Any = None) -> None:
+        await self.async_berechnen("Neuer Tag")
+
+    # ------------------------------------------------------------------ Abruf über den peBs Assistenten
+
+    def verfuegbar(self) -> bool:
+        return self.hass.services.has_service(ASSISTENT_DOMAIN, ASSISTENT_POSTFACH)
+
+    def abruf(self) -> dict[str, Any]:
+        """Stand des Abrufs (ohne Inhalte) – für Karte, Sensor und Diagnose."""
+        a = self.daten.get("abruf") or {}
+        return {"verfuegbar": self.verfuegbar(), "laeuft": bool(self._task and not self._task.done()),
+                "zeit": a.get("zeit"), "fehler": a.get("fehler"), "grund": a.get("grund"),
+                "gelesen": len(self.daten.get("gelesen") or {}), "belege": len(self.daten.get("belege") or {}),
+                "ereignisse": len(self.daten.get("ereignisse") or {}),
+                "unbekannt": len(self.daten.get("unbekannt") or {}), "neu_zuletzt": a.get("neu_zuletzt") or 0,
+                "intervall_h": int(self.opt.get(CONF_INTERVALL) or 3), "ab": self.opt.get(CONF_AB)}
+
+    async def _zeitplan(self, _jetzt: Any = None) -> None:
+        if self.verfuegbar():
+            await self.async_holen("Zeitplan", warten=True, zeitlimit=None)
+
+    async def async_holen(self, grund: str, neu: bool = False, warten: bool = False,
+                          zeitlimit: float | None = WARTEN_S) -> dict[str, Any]:
+        """Neue Mails holen; läuft schon ein Abruf, wird auf ihn gewartet bzw. sein Stand gemeldet. Ohne ``warten``
+        (oder nach ``zeitlimit`` Sekunden) läuft der Abruf im Hintergrund weiter – die Karte zeigt den Stand."""
+        if not self.verfuegbar():
+            return {"ok": False, "fehler": "Der peBs Assistent mit E-Mail-Postfach ist nicht eingerichtet – über ihn "
+                                           "kommen die Mails.", **self.abruf()}
+        if not self._task or self._task.done():
+            self._task = self.entry.async_create_background_task(self.hass, self._lauf(grund, neu), f"{DOMAIN}_abruf")
+            async_dispatcher_send(self.hass, SIGNAL_NEU)
+        if not warten:
+            return {"ok": True, **self.abruf()}
+        try:
+            erg = await asyncio.wait_for(asyncio.shield(self._task), zeitlimit)
+        except TimeoutError:
+            return {"ok": True, "im_hintergrund": True, **self.abruf()}
+        return {**erg, **self.abruf()}
+
+    async def _lauf(self, grund: str, neu: bool) -> dict[str, Any]:
+        d = self.daten
+        if neu or d.get("leser") != leser_version():
+            d.update({"belege": {}, "ereignisse": {}, "gelesen": {}, "unbekannt": {}, "leser": leser_version()})
+        neue_belege, neue, gelesen, fehler = 0, 0, 0, None
+        try:
+            for quelle, such in SUCHEN.items():
+                for _runde in range(RUNDEN):
+                    antwort = await self.hass.services.async_call(
+                        ASSISTENT_DOMAIN, ASSISTENT_POSTFACH,
+                        {"suche": such["suche"], "absender": such["absender"], "ab": self.opt.get(CONF_AB),
+                         "bekannte": list(d["gelesen"])[-5000:], "max": PAKET, "text_len": TEXT_LAENGE,
+                         "textart": "einfach"}, blocking=True, return_response=True)
+                    if not isinstance(antwort, dict) or not antwort.get("ok"):
+                        fehler = str((antwort or {}).get("fehler") or "Postfach nicht lesbar")[:200]
+                        break
+                    mails = [m for m in antwort.get("mails") or [] if isinstance(m, dict) and m.get("uid")]
+                    gelesen_jetzt = await self.hass.async_add_executor_job(
+                        lambda q=quelle, ms=mails: [(m, *mail_lesen(q, m)) for m in ms])
+                    for mail, art, ding in gelesen_jetzt:
+                        uid = str(mail["uid"])
+                        if art == "beleg" and ding:
+                            d["belege"][ding["id"]] = ding
+                            d["gelesen"][uid] = ding["id"]
+                            neue_belege += 1
+                            neue += 1
+                        elif art == "ereignis" and ding:
+                            d["ereignisse"][ding["id"]] = ding
+                            d["gelesen"][uid] = ding["id"]
+                            neue += 1
+                        else:
+                            d["gelesen"][uid] = ""
+                            if art is None and quelle == "play":
+                                d["unbekannt"][uid] = {"datum": str(mail.get("datum") or "")[:10],
+                                                       "betreff": " ".join(str(mail.get("betreff") or "").split())
+                                                       [:140]}
+                    gelesen += len(mails)
+                    if len(mails) < PAKET:
+                        break
+                if fehler:
+                    break
+        except asyncio.CancelledError:
+            raise
+        except Exception as err:  # noqa: BLE001 – ohne Postfach geht es mit den gespeicherten Mails weiter
+            _LOGGER.warning("Google-Play-Mails nicht abrufbar: %s", err)
+            fehler = f"Postfach nicht erreichbar ({str(err)[:150]})"
+        if len(d["unbekannt"]) > UNBEKANNT_MAX:
+            d["unbekannt"] = dict(sorted(d["unbekannt"].items(), key=lambda x: x[1]["datum"])[-UNBEKANNT_MAX:])
+        d["abruf"] = {"zeit": self._jetzt(), "fehler": fehler, "grund": grund, "neu_zuletzt": neue,
+                      "gelesen_zuletzt": gelesen}
+        self._speichern_spaeter()
+        _LOGGER.debug("Google Play: %s Mails gelesen, %s neue Belege und Ereignisse", gelesen, neue)
+        if neue or neu:
+            await self.async_berechnen("Neue Mails")
+        else:
+            async_dispatcher_send(self.hass, SIGNAL_NEU)
+        if neue_belege or neu:
+            self.hass.bus.async_fire(EREIGNIS_NEU, {"neu": neue_belege, "belege": len(d["belege"])})
+        return {"ok": not fehler, "fehler": fehler, "gelesen_jetzt": gelesen, "neu": neue}
+
+    # ------------------------------------------------------------------ Auswertung
+
+    async def async_berechnen(self, grund: str = "") -> dict[str, Any] | None:
+        async with self._sperre:
+            d = self.daten
+            try:
+                self.ergebnis = await self.hass.async_add_executor_job(
+                    auswertung.berechnen, list(d["belege"].values()), list(d["ereignisse"].values()), self.heute(),
+                    copy.deepcopy(d["anpassungen"]), copy.deepcopy(d["antworten"]))
+            except Exception:  # noqa: BLE001 – ein Fehler in der Auswertung soll die Integration nicht stoppen
+                _LOGGER.exception("Auswertung von peBs Google Play fehlgeschlagen (%s)", grund)
+                return None
+        async_dispatcher_send(self.hass, SIGNAL_NEU)
+        return self.ergebnis
+
+    def kaeufe_fuer_andere(self, ab: str | None = None) -> dict[str, Any]:
+        """Belege (Play und PayPal, wie gelesen) für andere peBs-Integrationen – z. B. peBs Kontoauszüge."""
+        belege = [b for b in self.daten["belege"].values() if not ab or b.get("datum", "") >= ab]
+        return {"ok": True, "leser": leser_version(), "stand": (self.daten.get("abruf") or {}).get("zeit"),
+                "anzahl": len(belege), "belege": belege}
+
+    # ------------------------------------------------------------------ Eingaben
+
+    async def async_antwort(self, hinweis_id: str, antwort: str) -> dict[str, Any]:
+        if antwort == "wieder":
+            self.daten["antworten"].pop(hinweis_id, None)
+        else:
+            eintrag = {"antwort": antwort, "zeit": self._jetzt()}
+            if antwort == "spaeter":
+                eintrag["bis"] = (dt_util.now().date() + dt.timedelta(days=auswertung.SPAETER_TAGE)).isoformat()
+            self.daten["antworten"][hinweis_id] = eintrag
+        self._speichern_spaeter()
+        await self.async_berechnen("Antwort")
+        return {"ok": True}
+
+    async def async_abo(self, abo_id: str, status: str | None, notiz: str | None,
+                        zuruecksetzen: bool = False) -> dict[str, Any]:
+        abos = self.daten["anpassungen"].setdefault("abos", {})
+        if zuruecksetzen:
+            abos.pop(abo_id, None)
+        else:
+            e = abos.setdefault(abo_id, {})
+            if status is not None:
+                if status:
+                    e["status"] = status
+                else:
+                    e.pop("status", None)
+            if notiz is not None:
+                if notiz.strip():
+                    e["notiz"] = notiz.strip()[:300]
+                else:
+                    e.pop("notiz", None)
+            if not e:
+                abos.pop(abo_id, None)
+        self._speichern_spaeter()
+        await self.async_berechnen("Abo geändert")
+        return {"ok": True, "abo": abos.get(abo_id) or {}}

@@ -1,0 +1,109 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "peBs Google Play",
+        "description": "All purchases and subscriptions from Google Play – automatically from your mailbox. The mails come through peBs Assistent (its mailbox); only mails from Google Play and PayPal receipts for payments to Google are read.",
+        "data": {
+          "intervall_stunden": "Fetch new mails every",
+          "mails_ab": "Mails from"
+        },
+        "data_description": {
+          "intervall_stunden": "The first fetch after setup reads all mails and takes a few minutes.",
+          "mails_ab": "Older mails are ignored."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "peBs Google Play is already set up."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "peBs Google Play – settings",
+        "description": "How often new mails are fetched and from which date.",
+        "data": {
+          "intervall_stunden": "Fetch new mails every",
+          "mails_ab": "Mails from"
+        },
+        "data_description": {
+          "intervall_stunden": "Hours between two fetches.",
+          "mails_ab": "Older mails are ignored. After a change, use “Read all mails again”."
+        }
+      }
+    }
+  },
+  "services": {
+    "aktualisieren": {
+      "name": "Fetch now",
+      "description": "Fetch new mails from Google Play and PayPal receipts for payments to Google through peBs Assistent and evaluate them.",
+      "fields": {
+        "neu": {
+          "name": "Read all again",
+          "description": "Read all mails again (takes a few minutes)."
+        },
+        "warten": {
+          "name": "Wait",
+          "description": "Wait up to 25 seconds for the result; otherwise the fetch continues in the background."
+        }
+      }
+    },
+    "daten": {
+      "name": "Data",
+      "description": "Evaluation for the card: figures, subscriptions, purchases, spending, dates, hints.",
+      "fields": {
+        "teile": {
+          "name": "Parts",
+          "description": "Which parts; empty = all."
+        }
+      }
+    },
+    "kaeufe": {
+      "name": "Receipts for other integrations",
+      "description": "All receipts read (Google Play and PayPal) – for other peBs integrations such as peBs Kontoauszüge.",
+      "fields": {
+        "ab": {
+          "name": "From",
+          "description": "Only receipts from this date."
+        }
+      }
+    },
+    "antwort": {
+      "name": "Answer hint",
+      "description": "Mark a hint as done, ignore it, show it later or show it again.",
+      "fields": {
+        "hinweis_id": {
+          "name": "Hint",
+          "description": "Id of the hint."
+        },
+        "antwort": {
+          "name": "Answer",
+          "description": "erledigt, ignorieren, spaeter (7 days) or wieder."
+        }
+      }
+    },
+    "abo": {
+      "name": "Adjust subscription",
+      "description": "Set the status of a subscription yourself (e.g. ended when no cancellation mail came) or save a note.",
+      "fields": {
+        "id": {
+          "name": "Subscription",
+          "description": "Id of the subscription (order number)."
+        },
+        "status": {
+          "name": "Status",
+          "description": "aktiv, probe, gekuendigt or beendet; empty = as detected."
+        },
+        "notiz": {
+          "name": "Note",
+          "description": "Own note for the subscription; empty = delete."
+        },
+        "zuruecksetzen": {
+          "name": "Reset",
+          "description": "Delete own status and note."
+        }
+      }
+    }
+  }
+}

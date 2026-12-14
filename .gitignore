@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.DS_Store
+.ruff_cache/
+.pytest_cache/
+# Echte Mails und Belege gehören nicht ins Repo
+*.eml
+daten/
+mails*.json

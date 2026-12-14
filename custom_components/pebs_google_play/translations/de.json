@@ -1,0 +1,109 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "peBs Google Play",
+        "description": "Alle Käufe und Abos aus Google Play – automatisch aus deinem Postfach. Die Mails kommen über den peBs Assistenten (sein E-Mail-Postfach); gelesen werden nur Mails von Google Play und PayPal-Belege zu Zahlungen an Google.",
+        "data": {
+          "intervall_stunden": "Neue Mails holen alle",
+          "mails_ab": "Mails ab"
+        },
+        "data_description": {
+          "intervall_stunden": "Der erste Abruf nach dem Einrichten liest alle Mails und dauert ein paar Minuten.",
+          "mails_ab": "Ältere Mails bleiben außen vor."
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "peBs Google Play ist schon eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "peBs Google Play – Einstellungen",
+        "description": "Wie oft neue Mails geholt werden und ab welchem Datum.",
+        "data": {
+          "intervall_stunden": "Neue Mails holen alle",
+          "mails_ab": "Mails ab"
+        },
+        "data_description": {
+          "intervall_stunden": "Stunden zwischen zwei Abrufen.",
+          "mails_ab": "Ältere Mails bleiben außen vor. Nach einer Änderung mit „Alle Mails neu lesen“ neu einlesen."
+        }
+      }
+    }
+  },
+  "services": {
+    "aktualisieren": {
+      "name": "Jetzt abrufen",
+      "description": "Neue Mails von Google Play und PayPal-Belege zu Zahlungen an Google über den peBs Assistenten holen und auswerten.",
+      "fields": {
+        "neu": {
+          "name": "Alle neu lesen",
+          "description": "Alle Mails noch einmal lesen (dauert ein paar Minuten)."
+        },
+        "warten": {
+          "name": "Warten",
+          "description": "Bis zu 25 Sekunden auf das Ergebnis warten; sonst läuft der Abruf im Hintergrund weiter."
+        }
+      }
+    },
+    "daten": {
+      "name": "Daten",
+      "description": "Auswertung für die Karte: Kennzahlen, Abos, Käufe, Ausgaben, Termine, Hinweise.",
+      "fields": {
+        "teile": {
+          "name": "Teile",
+          "description": "Welche Teile; leer = alle."
+        }
+      }
+    },
+    "kaeufe": {
+      "name": "Belege für andere Integrationen",
+      "description": "Alle gelesenen Belege (Google Play und PayPal) – für andere peBs-Integrationen wie peBs Kontoauszüge.",
+      "fields": {
+        "ab": {
+          "name": "Ab",
+          "description": "Nur Belege ab diesem Datum."
+        }
+      }
+    },
+    "antwort": {
+      "name": "Hinweis beantworten",
+      "description": "Einen Hinweis erledigen, ignorieren, später zeigen oder wieder zeigen.",
+      "fields": {
+        "hinweis_id": {
+          "name": "Hinweis",
+          "description": "Kennung des Hinweises."
+        },
+        "antwort": {
+          "name": "Antwort",
+          "description": "erledigt, ignorieren, spaeter (7 Tage) oder wieder."
+        }
+      }
+    },
+    "abo": {
+      "name": "Abo anpassen",
+      "description": "Status eines Abos selbst festlegen (z. B. beendet, wenn keine Kündigungsmail kam) oder eine Notiz speichern.",
+      "fields": {
+        "id": {
+          "name": "Abo",
+          "description": "Kennung des Abos (Bestellnummer)."
+        },
+        "status": {
+          "name": "Status",
+          "description": "aktiv, probe, gekuendigt oder beendet; leer = wie erkannt."
+        },
+        "notiz": {
+          "name": "Notiz",
+          "description": "Eigene Notiz zum Abo; leer = löschen."
+        },
+        "zuruecksetzen": {
+          "name": "Zurücksetzen",
+          "description": "Eigenen Status und Notiz löschen."
+        }
+      }
+    }
+  }
+}

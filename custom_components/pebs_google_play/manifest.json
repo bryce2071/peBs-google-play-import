@@ -1,0 +1,15 @@
+{
+  "domain": "pebs_google_play",
+  "name": "peBs Google Play",
+  "after_dependencies": ["pebs_assistent"],
+  "codeowners": ["@bryce2071"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http"],
+  "documentation": "https://github.com/bryce2071/peBs-google-play-import",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/bryce2071/peBs-google-play-import/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "1.0.0"
+}
