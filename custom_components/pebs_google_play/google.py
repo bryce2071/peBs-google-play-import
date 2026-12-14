@@ -241,10 +241,12 @@ def _artikel_lesen(block: str) -> dict[str, Any]:
             "zyklus": zyklus}
 
 
-def play_lesen(mail: dict[str, Any], probe: bool = False) -> dict[str, Any] | None:
+def play_lesen(mail: dict[str, Any], probe: bool = False, guthaben: bool = False) -> dict[str, Any] | None:
     """Beleg von Google Play → Beleg mit Betrag vom Konto (ohne Play-Guthaben); None, wenn nichts bezahlt wurde
     (Probeabo, Play Points, nur Guthaben) oder es kein Beleg ist. Mit ``probe`` kommt die Anmeldung zu einem Probeabo
-    als Beleg mit 0,00 € und Art „probe_start“ (Ende des Testzeitraums, Preis danach) – für die Abo-Übersicht."""
+    als Beleg mit 0,00 € und Art „probe_start“ (Ende des Testzeitraums, Preis danach) – für die Abo-Übersicht. Mit
+    ``guthaben`` kommt ein nur mit Play-Guthaben bezahlter Kauf als Beleg mit Betrag 0,00 € (keine Abbuchung) und
+    dem Preis in „gesamt“ – für die Übersicht aller Käufe."""
     zeilen = _zeilen(mail.get("text"))
     voll = "\n".join(zeilen)
     m = _NR.search(voll)
@@ -308,7 +310,10 @@ def play_lesen(mail: dict[str, Any], probe: bool = False) -> dict[str, Any] | No
         extern = 0.0
     if extern <= 0:
         # Probeabo (0,00 €) oder nur mit Guthaben bezahlt – keine Abbuchung
-        return _probe(mail, nr, datum, kopf, teile, quellen) if probe else None
+        p = _probe(mail, nr, datum, kopf, teile, quellen) if probe else None
+        if p or not guthaben or gesamt <= 0:
+            return p
+        extern = 0.0  # nur mit Play-Guthaben bezahlt: Kauf ohne Abbuchung
     # Art der Zahlung
     k = kopf.lower()
     kaeufer = ""
@@ -352,8 +357,9 @@ def play_lesen(mail: dict[str, Any], probe: bool = False) -> dict[str, Any] | No
         "quelle": "play", "uid": str(mail.get("uid") or ""), "zeit": _zeitpunkt(mail), "datum": datum,
         "betrag": extern, "gesamt": gesamt, "richtung": "aus", "nr": nr, "art": art,
         "artikel": teile["artikel"], "app": teile["app"], "entwickler": teile["entwickler"], "abo": abo,
-        "zahlung": ", ".join(q["name"] for q in quellen if q["art"] != "guthaben")[:80],
-        "zahlart": next((q["art"] for q in quellen if q["art"] != "guthaben"), ""),
+        "zahlung": (", ".join(q["name"] for q in quellen if q["art"] != "guthaben")
+                    or ("Google Play-Guthaben" if extern <= 0 else ""))[:80],
+        "zahlart": next((q["art"] for q in quellen if q["art"] != "guthaben"), "guthaben" if extern <= 0 else ""),
         "guthaben": round(gesamt - extern, 2) if gesamt > extern else 0.0,
         "kaeufer": kaeufer, "naechste": naechste, "hinweis": "; ".join(hinweise), "preis": preis_abo,
     }

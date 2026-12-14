@@ -289,7 +289,8 @@ def bewerten(a: dict[str, Any], heute: str) -> dict[str, Any]:
     beginn = a.get("_beginn")
     name = produkt({"artikel": a["artikel"], "app": a["app"]})[0] if (a["artikel"] or a["app"]) else "Abo"
     # Verlauf für die Karte: Zahlungen und Ereignisse in zeitlicher Folge
-    verlauf = [{"datum": z["datum"], "art": z["art"] or "zahlung", "betrag": z["betrag"], "nr": z["nr"],
+    verlauf = [{"datum": z["datum"], "art": z["art"] or "zahlung", "betrag": z["gesamt"] or z["betrag"],
+                "nr": z["nr"],
                 "zahlung": z["zahlung"]} for z in zahlungen]
     if probe:
         verlauf.append({"datum": probe["datum"], "art": "probe_start", "bis": probe.get("probe_ende"),
@@ -311,7 +312,7 @@ def bewerten(a: dict[str, Any], heute: str) -> dict[str, Any]:
         "preis": r2(preis), "zyklus": zyklus, "preis_monat": preis_monat,
         "kosten_monat": preis_monat if status == "aktiv" else 0.0,
         "preis_neu": r2(preis_neu), "preis_ab": preis_ab,
-        "zahlungen": len(zahlungen), "summe": r2(sum(z["betrag"] or 0.0 for z in zahlungen)),
+        "zahlungen": len(zahlungen), "summe": r2(sum(z["gesamt"] or z["betrag"] or 0.0 for z in zahlungen)),
         "letzte": letzte, "zahlung": a["zahlung"], "kaeufer": a["kaeufer"],
         "verlauf": verlauf[-40:], "eigen": bool(a.get("eigen_status")), "notiz": a.get("notiz") or "",
         "schluessel": produkt({"artikel": a["artikel"], "app": a["app"]})[1],

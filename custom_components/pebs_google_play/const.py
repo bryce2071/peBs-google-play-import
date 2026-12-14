@@ -8,13 +8,15 @@ from . import google
 
 DOMAIN = "pebs_google_play"
 NAME = "peBs Google Play"
-VERSION = "1.0.1"
+VERSION = "1.0.2"
 REPO = "https://github.com/bryce2071/peBs-google-play-import"
 
 SPEICHER_VERSION = 1
 # Lesen der übrigen Mails (nachrichten.py): erhöhen, wenn gespeicherte Ereignisse falsch wären – dann wird zusammen mit
 # google.LESER_VERSION (Belege) alles neu gelesen
 NACHRICHTEN_VERSION = 1
+# Erkennung erweitert, ohne dass Gelesenes falsch wäre: nur die bisher unbekannten Mails werden noch einmal gelesen
+ERKENNUNG_VERSION = 2  # 2: nur mit Play-Guthaben bezahlte Käufe
 
 STATIC_URL = f"/{DOMAIN}_dateien"
 KARTE_URL = f"{STATIC_URL}/pebs-google-play-karte.js?v={VERSION}"

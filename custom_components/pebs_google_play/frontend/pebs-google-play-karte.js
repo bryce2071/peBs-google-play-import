@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.0.1";
+  const VERSION = "1.0.2";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -50,6 +50,8 @@
   const RHYTHMUS = { Woche: "wöchentlich", Monat: "monatlich", Quartal: "vierteljährlich", Jahr: "jährlich" };
   const ZYKLUS_KURZ = { Woche: " / Woche", Monat: " / Monat", Quartal: " / Quartal", Jahr: " / Jahr" };
   const ERSTATTUNG = { erstattet: "erstattet", abgelehnt: "Erstattung abgelehnt", beantragt: "Erstattung beantragt" };
+  // Was ein Kauf gekostet hat: der Preis (auch der mit Play-Guthaben bezahlte Teil); Erstattungen negativ
+  const preisVon = (k) => (k.richtung === "ein" ? -(k.betrag || 0) : (k.gesamt || k.betrag || 0));
   const zahlungen = (n) => `${zahlF(n)} ${n === 1 ? "Zahlung" : "Zahlungen"}`;
   const STATUS_FARBE = { probe: "orange", aktiv: "gruen", gekuendigt: "rot", beendet: "grau", unklar: "grau" };
   const TERMIN_ART = { zahlung: "Abbuchung", probe_ende: "Probeabo endet – danach kostenpflichtig", ende: "endet (gekündigt)", preis: "neuer Preis" };
@@ -105,7 +107,7 @@
     `Abos verwalten: ${istYoutube(a) && a.quelle === "paypal" ? LINKS.youtube : LINKS.abos}`,
   ].filter(Boolean).join("\n");
   const kaufText = (k) => [
-    `${k.produkt}: ${k.richtung === "ein" ? "+" : "−"}${eur(k.betrag)} am ${datum(k.datum)}`,
+    `${k.produkt}: ${k.richtung === "ein" ? "+" : "−"}${eur(Math.abs(preisVon(k)))} am ${datum(k.datum)}${k.guthaben > 0 && !(k.betrag > 0) ? " (mit Play-Guthaben)" : ""}`,
     k.art_text || "",
     k.app && k.app !== k.produkt ? `App: ${k.app}${k.entwickler ? ` (${k.entwickler})` : ""}` : "",
     k.kaeufer ? `Gekauft von ${k.kaeufer}` : "",
@@ -2699,7 +2701,7 @@
         if (f.art === "einzeln" && (k.abo_id || k.richtung === "ein")) return false;
         if (f.art === "familie" && k.art !== "familie") return false;
         if (f.art === "erstattung" && k.richtung !== "ein" && !k.erstattung) return false;
-        return !s || `${k.produkt} ${k.app} ${k.artikel} ${k.entwickler} ${k.nr} ${k.code} ${k.zahlung} ${k.kaeufer} ${zahlF(k.betrag, 2)}`.toLowerCase().includes(s);
+        return !s || `${k.produkt} ${k.app} ${k.artikel} ${k.entwickler} ${k.nr} ${k.code} ${k.zahlung} ${k.kaeufer} ${zahlF(k.betrag, 2)} ${zahlF(k.gesamt, 2)}`.toLowerCase().includes(s);
       });
     }
 
@@ -2717,7 +2719,7 @@
 
     _kaufListe() {
       const liste = this._kaeufeGefiltert();
-      const summe = liste.reduce((s, k) => s + (k.betrag || 0) * (k.richtung === "ein" ? -1 : 1), 0);
+      const summe = liste.reduce((s, k) => s + preisVon(k), 0);
       const kopf = `<div class="klein summe">${zahlungen(liste.length)} · zusammen ${eur(summe)}</div>`;
       if (!liste.length) return `${kopf}<div class="leer">Keine Zahlungen${this._kf.suche ? " zur Suche" : ""}</div>`;
       const zeilen = liste.slice(0, this._kaufZahl).map((k) => this._kaufZeile(k)).join("");
@@ -2736,7 +2738,7 @@
       ].join("");
       return `<div class="zeile klickbar" data-aktion="umschalten|${esc(id)}">
         <div><div class="n"><ha-icon class="symbol" icon="${kaufSymbol(k)}"></ha-icon>${esc(k.produkt)}${marken}</div><div class="u">${datum(k.datum)} · ${esc(k.art_text || k.art)}${k.zahlung ? ` · ${esc(k.zahlung)}` : ""}</div></div>
-        <div><div class="b ${ein ? "plus" : ""}">${ein ? "+" : "−"}${eur(k.betrag)}</div><div class="bu">${ok(k.guthaben) && k.guthaben > 0 ? `+ ${eur(k.guthaben)} Guthaben` : ""}</div></div>
+        <div><div class="b ${ein ? "plus" : ""}">${ein ? "+" : "−"}${eur(Math.abs(preisVon(k)))}</div><div class="bu">${ok(k.guthaben) && k.guthaben > 0 ? (k.betrag > 0 ? `davon ${eur(k.guthaben)} Guthaben` : "mit Play-Guthaben") : ""}</div></div>
         ${auf ? this._kaufDetails(k) : ""}
       </div>`;
     }
@@ -2745,7 +2747,7 @@
       const zeilen = [
         k.app ? `App „${esc(k.app)}“${k.entwickler ? ` von ${esc(k.entwickler)}` : ""}` : k.entwickler ? `von ${esc(k.entwickler)}` : "",
         k.artikel && k.artikel !== k.produkt ? `Artikel „${esc(k.artikel)}“` : "",
-        ok(k.gesamt) && k.gesamt !== k.betrag ? `Preis ${eur(k.gesamt)} – davon ${eur(k.guthaben)} mit Play-Guthaben, ${eur(k.betrag)} vom Konto` : "",
+        ok(k.gesamt) && k.gesamt > 0 && !(k.betrag > 0) ? `Ganz mit Play-Guthaben bezahlt (${eur(k.gesamt)}) – keine Abbuchung vom Konto` : ok(k.gesamt) && k.gesamt !== k.betrag ? `Preis ${eur(k.gesamt)} – davon ${eur(k.guthaben)} mit Play-Guthaben, ${eur(k.betrag)} vom Konto` : "",
         k.kaeufer ? `Gekauft von ${esc(k.kaeufer)} mit der Familienzahlungsmethode` : "",
         k.hinweis ? `Hinweis: ${esc(k.hinweis)}` : "",
         k.erstattung ? `${esc(ERSTATTUNG[k.erstattung.status] || "Erstattung")} (Stand ${datum(k.erstattung.datum)})${ok(k.erstattung.betrag) ? `: ${eur(k.erstattung.betrag)}` : ""}` : "",
@@ -2759,7 +2761,7 @@
       if (k.nr || k.code) links.push(["Beleg im Postfach (Gmail)", gmail(k.nr || k.code)]);
       return `<div class="det" data-aktion="nichts"><ul class="klein">${zeilen}</ul>
         <div class="klein googlelinks">Selbst nachsehen: ${linkListe(links)}</div>
-        ${PebsWeitergeben.knoepfe(this, { id: `kauf:${k.id}`, titel: `Google Play: ${k.produkt} ${eur(k.betrag)} (${datum(k.datum)})`, text: kaufText(k), quelle: HERKUNFT, tags: ["Finanzen"] })}
+        ${PebsWeitergeben.knoepfe(this, { id: `kauf:${k.id}`, titel: `Google Play: ${k.produkt} ${eur(Math.abs(preisVon(k)))} (${datum(k.datum)})`, text: kaufText(k), quelle: HERKUNFT, tags: ["Finanzen"] })}
       </div>`;
     }
 
@@ -2855,7 +2857,7 @@
           "Kündigen geht nur bei Google Play selbst: „Google Play: Abos“ öffnet die Liste deiner Abos (YouTube Premium aus dem Browser: „YouTube: Mitgliedschaften“).",
         ],
         kaeufe: [
-          "Alle Zahlungen an Google – Abos, einzelne Käufe, In-App-Käufe, Käufe der Familie – und Erstattungen. Filter nach Jahr und Art, Suche nach App, Artikel, Bestellnummer, PayPal-Code oder Betrag; oben Anzahl und Summe der Auswahl.",
+          "Alle Zahlungen an Google – Abos, einzelne Käufe, In-App-Käufe, Käufe der Familie, auch ganz mit Play-Guthaben bezahlte (neu in 1.0.2; ohne Abbuchung vom Konto, Betrag = Preis) – und Erstattungen. Filter nach Jahr und Art, Suche nach App, Artikel, Bestellnummer, PayPal-Code oder Betrag; oben Anzahl und Summe der Auswahl.",
           "Aufgeklappt: App, Entwickler, Artikel, Preis (auch der Teil mit Play-Guthaben), Käufer, Stand einer Erstattung, Bestellnummer und PayPal-Transaktionscode zum Kopieren und Links zum Bestellverlauf, Zahlungscenter, PayPal und zur Mail in Gmail.",
         ],
         hinweise: [

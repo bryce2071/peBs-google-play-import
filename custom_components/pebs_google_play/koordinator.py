@@ -25,6 +25,7 @@ from .const import (
     CONF_INTERVALL,
     DOMAIN,
     EREIGNIS_NEU,
+    ERKENNUNG_VERSION,
     NAME,
     PAKET,
     REPO,
@@ -49,6 +50,7 @@ LEER: dict[str, Any] = {
     "gelesen": {},  # uid → id oder "" (gelesene Mails, auch solche ohne Bedeutung)
     "unbekannt": {},  # uid → {datum, betreff}: Mails von Google Play zu Käufen, die nicht gelesen werden konnten
     "leser": "",  # Version des Lesens – ändert sie sich, wird alles neu gelesen
+    "erkennung": 0,  # ERKENNUNG_VERSION – ändert sie sich, werden die bisher unbekannten Mails noch einmal gelesen
     "abruf": {},  # zeit, fehler, grund, neu_zuletzt, gelesen_zuletzt
     "anpassungen": {"abos": {}},  # id → {status, notiz}
     "antworten": {},  # Hinweis-Kennung → {antwort, bis, zeit}
@@ -169,6 +171,11 @@ class GooglePlay:
         d = self.daten
         if neu or d.get("leser") != leser_version():
             d.update({"belege": {}, "ereignisse": {}, "gelesen": {}, "unbekannt": {}, "leser": leser_version()})
+        if d.get("erkennung") != ERKENNUNG_VERSION:
+            # Erkennung erweitert: nur die bisher unbekannten Mails noch einmal lesen
+            for uid in d.get("unbekannt") or {}:
+                d["gelesen"].pop(uid, None)
+            d.update({"unbekannt": {}, "erkennung": ERKENNUNG_VERSION})
         neue_belege, neue, gelesen, fehler = 0, 0, 0, None
         try:
             for quelle, such in SUCHEN.items():
@@ -245,8 +252,10 @@ class GooglePlay:
         return self.ergebnis
 
     def kaeufe_fuer_andere(self, ab: str | None = None) -> dict[str, Any]:
-        """Belege (Play und PayPal, wie gelesen) für andere peBs-Integrationen – z. B. peBs Kontoauszüge."""
-        belege = [b for b in self.daten["belege"].values() if not ab or b.get("datum", "") >= ab]
+        """Belege (Play und PayPal, wie gelesen) für andere peBs-Integrationen – z. B. peBs Kontoauszüge. Nur mit
+        Play-Guthaben bezahlte Käufe (keine Abbuchung) bleiben hier."""
+        belege = [b for b in self.daten["belege"].values() if (not ab or b.get("datum", "") >= ab)
+                  and (b.get("betrag") or 0) > 0]
         return {"ok": True, "leser": leser_version(), "stand": (self.daten.get("abruf") or {}).get("zeit"),
                 "anzahl": len(belege), "belege": belege}
 

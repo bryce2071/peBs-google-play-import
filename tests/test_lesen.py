@@ -2,6 +2,7 @@
 
 import beispiel as b
 
+from custom_components.pebs_google_play import google
 from custom_components.pebs_google_play import nachrichten as n
 from custom_components.pebs_google_play.lesen import mail_lesen
 
@@ -93,3 +94,12 @@ def test_paypal():
     art, x = mail_lesen("paypal", b.VIDEO[0])
     assert (art, x["betrag"], x["artikel"], x["code"], x["datum"]) == (
         "beleg", 9.49, "Muster Video Premium", "1AA00000000000090", "2026-06-12")
+
+
+def test_nur_mit_guthaben_bezahlt():
+    art, x = mail_lesen("play", b.MUENZEN)
+    assert art == "beleg"
+    assert (x["betrag"], x["gesamt"], x["guthaben"], x["zahlung"], x["zahlart"], x["art"]) == (
+        0.0, 2.99, 2.99, "Google Play-Guthaben", "guthaben", "kauf")
+    # für peBs Kontoauszüge bleibt es ohne Beleg (keine Abbuchung)
+    assert google.mail_lesen("play", b.MUENZEN) is None

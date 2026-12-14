@@ -17,7 +17,7 @@ def mail_lesen(quelle: str, mail: dict[str, Any]) -> tuple[str | None, dict[str,
     """Mail → („beleg“, Beleg), („ereignis“, Ereignis), („info“, None) für Mails ohne Bedeutung oder (None, None)."""
     uid = str(mail.get("uid") or "")
     if quelle == "play":
-        b = google.play_lesen(mail, probe=True)
+        b = google.play_lesen(mail, probe=True, guthaben=True)
         if b and b.get("art") == "probe_start":
             return "ereignis", {**b, "id": f"ev{uid}"}
         if b:

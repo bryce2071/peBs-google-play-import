@@ -151,6 +151,12 @@ LISTE_PREIS = mail(
     "Muster Liste AG senkt den Preis für dein Abo „Muster Liste (Pro) (Premium Monat)“ von 1,99 €/Monat auf 1,49 €/Monat. "
     "Die Änderung gilt ab dem 5. Mai 2026.")
 
+# ---------------------------------------------------------------- nur mit Play-Guthaben bezahlt
+MUENZEN = beleg(
+    "17", "2026-05-02T14:00+02:00", "Du hast bei Google Commerce Limited auf Google Play eingekauft.",
+    "GPA.3300-9999-0000-00017", "02.05.2026 14:00:00", "500 Münzen (Muster Spiel) \n(von Muster Games)", "2,99 €",
+    "2,99 €", "Google Play-Guthaben", abo=False)
+
 # ---------------------------------------------------------------- ohne Bedeutung
 POINTS = mail("81", "2026-12-01T05:07+01:00", "Du hast bei Google Play Points das Gold-Level erreicht",
               "Herzlichen Glückwunsch, du hast das Gold-Level erreicht")

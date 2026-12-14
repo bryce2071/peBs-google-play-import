@@ -26,6 +26,12 @@ VERLAENGERUNG_HINWEIS_TAGE = 30  # Jahresabos: Hinweis vor der Verlängerung
 TERMINE_MONATE = 13
 
 
+def wert(k: dict[str, Any]) -> float:
+    """Was ein Kauf gekostet hat: der Preis (auch der mit Play-Guthaben bezahlte Teil), Erstattungen negativ."""
+    v = (k.get("gesamt") or k.get("betrag") or 0.0) if k.get("richtung") != "ein" else (k.get("betrag") or 0.0)
+    return -v if k.get("richtung") == "ein" else v
+
+
 def zyklus_text(zyklus: str) -> str:
     return ZYKLUS_TEXT.get(zyklus) or (f"alle {zyklus}" if zyklus else "")
 
@@ -74,7 +80,7 @@ def ausgaben(liste: list[dict[str, Any]], heute: str) -> dict[str, Any]:
     je_jahr: dict[str, float] = {}
     je_app: dict[str, dict[str, Any]] = {}
     for k in liste:
-        v = (k["betrag"] or 0.0) * (-1 if k["richtung"] == "ein" else 1)
+        v = wert(k)
         m = je_monat.setdefault(monat(k["datum"]), {"abos": 0.0, "kaeufe": 0.0})
         m["abos" if k["abo_id"] else "kaeufe"] += v
         je_jahr[k["datum"][:4]] = je_jahr.get(k["datum"][:4], 0.0) + v
@@ -146,7 +152,7 @@ def hinweise(abo_liste: list[dict[str, Any]], liste: list[dict[str, Any]], heute
         if k["art"] == "familie" and tage(k["datum"], heute) <= 30:
             h.append({"id": f"familie:{k['id']}", "schwere": "info", "kauf": k["id"], "datum": k["datum"],
                       "art": "familie", "titel": f"{k['kaeufer'] or 'Ein Familienmitglied'} hat {k['produkt']} gekauft",
-                      "text": f"{eur(k['betrag'])} am {datum_de(k['datum'])} mit der Familienzahlungsmethode"
+                      "text": f"{eur(wert(k))} am {datum_de(k['datum'])} mit der Familienzahlungsmethode"
                               f"{' (' + k['zahlung'] + ')' if k['zahlung'] and 'famili' not in k['zahlung'].lower()
                                  else ''}."})
         e = k.get("erstattung")
@@ -203,8 +209,7 @@ def termine(abo_liste: list[dict[str, Any]], heute: str, monate: int = TERMINE_M
 def kennzahlen(abo_liste: list[dict[str, Any]], liste: list[dict[str, Any]], termin_liste: list[dict[str, Any]],
                hinweis_liste: list[dict[str, Any]], heute: str) -> dict[str, Any]:
     def summe(von: str, bis: str) -> float:
-        return r2(sum((k["betrag"] or 0.0) * (-1 if k["richtung"] == "ein" else 1) for k in liste
-                      if von <= k["datum"] <= bis)) or 0.0
+        return r2(sum(wert(k) for k in liste if von <= k["datum"] <= bis)) or 0.0
 
     aktiv = [a for a in abo_liste if a["status"] == "aktiv"]
     probe = [a for a in abo_liste if a["status"] == "probe"]
@@ -237,7 +242,8 @@ def kennzahlen(abo_liste: list[dict[str, Any]], liste: list[dict[str, Any]], ter
 def berechnen(belege: list[dict[str, Any]], ereignisse: list[dict[str, Any]], heute: str,
               anpassungen: dict[str, Any] | None = None, antworten: dict[str, Any] | None = None) -> dict[str, Any]:
     """Belege (Play und PayPal, wie gelesen) und Ereignisse → Ergebnis für Karte, Sensoren und Kalender."""
-    zus = zusammenfuehren([b for b in belege if b.get("betrag")])
+    # auch nur mit Play-Guthaben bezahlte Käufe (Betrag 0,00 €, Preis in „gesamt“)
+    zus = zusammenfuehren([b for b in belege if b.get("betrag") or b.get("gesamt")])
     abo_liste = abos_bewerten(zus, ereignisse, heute, anpassungen)
     liste = kaeufe(zus, ereignisse, abo_liste)
     termin_liste = termine(abo_liste, heute)

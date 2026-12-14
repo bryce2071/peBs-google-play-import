@@ -8,7 +8,8 @@ from custom_components.pebs_google_play.lesen import mail_lesen
 
 def gelesen(play=None, paypal=None):
     belege, ereignisse = [], []
-    for quelle, liste in (("play", b.PLAY if play is None else play), ("paypal", b.VIDEO if paypal is None else paypal)):
+    quellen = (("play", b.PLAY if play is None else play), ("paypal", b.VIDEO if paypal is None else paypal))
+    for quelle, liste in quellen:
         for m in liste:
             art, x = mail_lesen(quelle, m)
             if art == "beleg":
@@ -121,3 +122,12 @@ def test_eigener_status():
     erg2 = ergebnis(anpassungen={"abos": {liste["id"]: {"status": "beendet", "notiz": "per Mail gekündigt"}}})
     l2 = abo(erg2, "Muster Liste")
     assert (l2["status"], l2["eigen"], l2["notiz"]) == ("beendet", True, "per Mail gekündigt")
+
+
+def test_kauf_mit_guthaben_zaehlt_mit_preis():
+    belege, ereignisse = gelesen(play=[b.MUENZEN], paypal=[])
+    erg = aw.berechnen(belege, ereignisse, "2026-05-10")
+    k = erg["kaeufe"][0]
+    assert (k["produkt"], k["betrag"], k["gesamt"], aw.wert(k)) == ("Muster Spiel – 500 Münzen", 0.0, 2.99, 2.99)
+    assert erg["kennzahlen"]["ausgaben_jahr"] == 2.99
+    assert erg["ausgaben"]["monate"][-1] == {"monat": "2026-05", "abos": 0.0, "kaeufe": 2.99}
