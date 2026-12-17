@@ -28,3 +28,14 @@
 - Nur mit Play-Guthaben bezahlte Käufe (`google.play_lesen(..., guthaben=True)`): Beleg mit `betrag` 0,00 € (keine Abbuchung) und dem Preis in `gesamt`; Summen rechnen mit `auswertung.wert` (Preis), `kaeufe` gibt sie anderen Integrationen nicht weiter.
 - Andere Integrationen nutzen `pebs_google_play.kaeufe` mit `return_response` (Antwort `ok`, `leser`, `stand`, `anzahl`, `belege` wie von `google.py` gelesen) und das Ereignis `pebs_google_play_neue_belege`. peBs Kontoauszüge (ab 1.19) holt seine Google-Belege von hier – ändern sich Felder oder Antwort, dort (`koordinator._google_lauf`) mitziehen.
 - Neue Funktionen in der Karte in der passenden zugeklappten Erklärung („So funktioniert's“ des Tabs bzw. „Wichtig zu wissen“) beschreiben.
+
+## Position halten (gemeinsamer Baustein)
+
+- `PebsPosition` steht vor den übrigen gemeinsamen Bausteinen und ist in allen peBs-Karten gleich (zuletzt aus peBs
+  Kostenaufstellung 1.6.0) – Änderungen in allen Karten mitziehen. Eingebunden mit `PebsPosition.anbinden(this.shadowRoot)`
+  direkt nach `attachShadow`: Was angetippt wurde, bleibt beim Neuzeichnen an seiner Stelle (verschwindet es, rückt das
+  Nächste nach); ohne Tippen bleibt stehen, was oben im Bild ist. Eigenes Rollen, Mausrad, Tasten und eine Größenänderung
+  des Bildes (Handy-Tastatur) beenden den Halt.
+- Von selbst rollt die Karte nur über `PebsPosition.zeigen(el)`: nur so weit, dass der Anfang zu sehen ist
+  (`{ ganz: true }`: das ganze Element, wenn es passt) – kein `scrollIntoView` mit `block: "start"`/`"center"`, nie von
+  selbst ganz nach oben. `{ oben: true }` nur für Sprünge aus einer anderen Karte (Link mit Parameter).
