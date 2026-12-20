@@ -8,7 +8,7 @@ from . import google
 
 DOMAIN = "pebs_google_play"
 NAME = "peBs Google Play"
-VERSION = "1.2.1"
+VERSION = "1.3.0"
 REPO = "https://github.com/bryce2071/peBs-google-play-import"
 
 SPEICHER_VERSION = 1
