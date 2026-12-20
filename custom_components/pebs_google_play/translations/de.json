@@ -104,6 +104,46 @@
           "description": "Eigenen Status und Notiz löschen."
         }
       }
+    },
+    "verbund_eintraege": {
+      "name": "Verbund: Hinweise",
+      "description": "Für die Zentrale im peBs Assistenten (peBs-Verbund): alle Hinweise mit Stand, Thema, Bezügen und Link."
+    },
+    "verbund_status": {
+      "name": "Verbund: Stand übernehmen",
+      "description": "Aus der Zentrale: Ein Hinweis wurde in einer anderen Integration erledigt, ignoriert oder wieder geöffnet.",
+      "fields": {
+        "id": {
+          "name": "Hinweis",
+          "description": "Kennung des Hinweises."
+        },
+        "status": {
+          "name": "Stand",
+          "description": "offen, erledigt, ignoriert oder spaeter."
+        },
+        "von": {
+          "name": "Von",
+          "description": "Domain der Integration."
+        },
+        "von_name": {
+          "name": "Von (Name)",
+          "description": "Name der Integration."
+        },
+        "notiz": {
+          "name": "Notiz",
+          "description": "Optional."
+        }
+      }
+    },
+    "verbund_suchen": {
+      "name": "Verbund: Abos und Käufe suchen",
+      "description": "Für die Zentrale: Abos und Käufe zu Bestellnummern anderer Integrationen (z. B. Google-Buchungen in peBs Kontoauszüge) – liest nur.",
+      "fields": {
+        "bezuege": {
+          "name": "Bezüge",
+          "description": "Liste wie [\"bestellnr:GPA.0000-0000-0000-00000\"]."
+        }
+      }
     }
   }
 }

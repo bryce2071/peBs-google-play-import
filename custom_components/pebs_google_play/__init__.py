@@ -30,6 +30,10 @@ from .const import (
     DIENST_ANTWORT,
     DIENST_DATEN,
     DIENST_KAEUFE,
+    DIENST_VERBUND_EINTRAEGE,
+    DIENST_VERBUND_STATUS,
+    DIENST_VERBUND_SUCHEN,
+    VERBUND_STATUS,
     DOMAIN,
     KARTE_URL,
     STATIC_URL,
@@ -47,6 +51,11 @@ SCHEMA_AKTUALISIEREN = vol.Schema({vol.Optional("neu", default=False): cv.boolea
 SCHEMA_DATEN = vol.Schema({vol.Optional("teile"): vol.All(cv.ensure_list, [vol.In(TEILE)])})
 SCHEMA_KAEUFE = vol.Schema({vol.Optional("ab"): vol.Any(None, cv.date)})
 SCHEMA_ANTWORT = vol.Schema({vol.Required("hinweis_id"): cv.string, vol.Required("antwort"): vol.In(ANTWORTEN)})
+SCHEMA_VERBUND_STATUS = vol.Schema({
+    vol.Required("id"): cv.string, vol.Required("status"): vol.In(VERBUND_STATUS),
+    vol.Optional("von", default=""): cv.string, vol.Optional("von_name"): cv.string, vol.Optional("notiz"): cv.string,
+})
+SCHEMA_VERBUND_SUCHEN = vol.Schema({vol.Required("bezuege"): vol.All(cv.ensure_list, [cv.string], vol.Length(max=300))})
 SCHEMA_ABO = vol.Schema({
     vol.Required("id"): cv.string, vol.Optional("status"): vol.Any(None, "", vol.In(ABO_STATUS)),
     vol.Optional("notiz"): vol.Any(None, cv.string), vol.Optional("zuruecksetzen", default=False): cv.boolean,
@@ -87,6 +96,16 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     async def _antwort(call: ServiceCall) -> ServiceResponse:
         return await _gp(hass).async_antwort(call.data["hinweis_id"], call.data["antwort"])
 
+    async def _verbund_eintraege(call: ServiceCall) -> ServiceResponse:
+        return _gp(hass).verbund_eintraege()
+
+    async def _verbund_status(call: ServiceCall) -> ServiceResponse:
+        d = call.data
+        return await _gp(hass).async_verbund_status(d["id"], d["status"], d.get("von") or "", d.get("von_name"))
+
+    async def _verbund_suchen(call: ServiceCall) -> ServiceResponse:
+        return _gp(hass).verbund_suchen(list(call.data["bezuege"]))
+
     async def _abo(call: ServiceCall) -> ServiceResponse:
         return await _gp(hass).async_abo(call.data["id"], call.data.get("status"), call.data.get("notiz"),
                                          call.data["zuruecksetzen"])
@@ -99,6 +118,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     anmelden(DIENST_KAEUFE, _kaeufe, SCHEMA_KAEUFE, SupportsResponse.ONLY)
     anmelden(DIENST_ANTWORT, _antwort, SCHEMA_ANTWORT, SupportsResponse.OPTIONAL)
     anmelden(DIENST_ABO, _abo, SCHEMA_ABO, SupportsResponse.OPTIONAL)
+    anmelden(DIENST_VERBUND_EINTRAEGE, _verbund_eintraege, vol.Schema({}), SupportsResponse.ONLY)
+    anmelden(DIENST_VERBUND_STATUS, _verbund_status, SCHEMA_VERBUND_STATUS, SupportsResponse.OPTIONAL)
+    anmelden(DIENST_VERBUND_SUCHEN, _verbund_suchen, SCHEMA_VERBUND_SUCHEN, SupportsResponse.ONLY)
     return True
 
 

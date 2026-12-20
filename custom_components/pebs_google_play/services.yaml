@@ -65,3 +65,35 @@ abo:
       default: false
       selector:
         boolean:
+
+verbund_eintraege:
+
+verbund_status:
+  fields:
+    id:
+      required: true
+      example: "preis:abo1:2026-05-01"
+      selector:
+        text:
+    status:
+      required: true
+      selector:
+        select:
+          options: ["offen", "erledigt", "ignoriert", "spaeter"]
+    von:
+      selector:
+        text:
+    von_name:
+      selector:
+        text:
+    notiz:
+      selector:
+        text:
+
+verbund_suchen:
+  fields:
+    bezuege:
+      required: true
+      example: '["bestellnr:GPA.0000-0000-0000-00000"]'
+      selector:
+        object:

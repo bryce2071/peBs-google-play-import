@@ -171,6 +171,8 @@ def hinweise(abo_liste: list[dict[str, Any]], liste: list[dict[str, Any]], heute
             status = ""
         x["antwort"] = status
         x["offen"] = status not in ("erledigt", "ignorieren", "spaeter")
+        if isinstance(a.get("verbund"), dict) and status:  # ab 1.4.0: in einer anderen Integration erledigt
+            x["verbund"] = {k: a["verbund"].get(k) for k in ("von", "von_name", "status", "zeit")}
     reihenfolge = {"hoch": 0, "mittel": 1, "info": 2}
     h.sort(key=lambda x: (not x["offen"], reihenfolge[x["schwere"]], x["datum"] or ""))
     return h

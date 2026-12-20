@@ -17,7 +17,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_chang
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import auswertung
+from . import auswertung, verbund
 from .const import (
     ASSISTENT_DOMAIN,
     ASSISTENT_POSTFACH,
@@ -37,6 +37,8 @@ from .const import (
     SUCHEN,
     TEXT_LAENGE,
     UNBEKANNT_MAX,
+    VERBUND_EREIGNIS,
+    VERBUND_ZENTRALE,
     VERSION,
     WARTEN_S,
 )
@@ -249,6 +251,7 @@ class GooglePlay:
                 _LOGGER.exception("Auswertung von peBs Google Play fehlgeschlagen (%s)", grund)
                 return None
         async_dispatcher_send(self.hass, SIGNAL_NEU)
+        self.hass.bus.async_fire(VERBUND_EREIGNIS, {"herkunft": DOMAIN})  # ab 1.4.0: Zentrale holt neu
         return self.ergebnis
 
     def kaeufe_fuer_andere(self, ab: str | None = None) -> dict[str, Any]:
@@ -261,17 +264,65 @@ class GooglePlay:
 
     # ------------------------------------------------------------------ Eingaben
 
-    async def async_antwort(self, hinweis_id: str, antwort: str) -> dict[str, Any]:
+    async def async_antwort(self, hinweis_id: str, antwort: str,
+                            verbund_von: dict[str, Any] | None = None) -> dict[str, Any]:
+        vorher = verbund.status({"antwort": (self.daten["antworten"].get(hinweis_id) or {}).get("antwort")})
         if antwort == "wieder":
             self.daten["antworten"].pop(hinweis_id, None)
         else:
             eintrag = {"antwort": antwort, "zeit": self._jetzt()}
             if antwort == "spaeter":
                 eintrag["bis"] = (dt_util.now().date() + dt.timedelta(days=auswertung.SPAETER_TAGE)).isoformat()
+            if verbund_von:  # aus der Zentrale (ab 1.4.0): wer es wo erledigt hat
+                eintrag["verbund"] = verbund_von
             self.daten["antworten"][hinweis_id] = eintrag
         self._speichern_spaeter()
         await self.async_berechnen("Antwort")
+        nachher = verbund.status({"antwort": (self.daten["antworten"].get(hinweis_id) or {}).get("antwort")})
+        if not verbund_von and nachher != vorher:
+            self.hass.async_create_task(self._verbund_melden(hinweis_id, nachher))
         return {"ok": True}
+
+    # ------------------------------------------------------------------ peBs-Verbund (ab 1.4.0)
+
+    def verbund_eintraege(self) -> dict[str, Any]:
+        return {"ok": True, "name": verbund.QUELLE_NAME, "karte": verbund.KARTE,
+                "eintraege": verbund.eintraege(self.ergebnis or {}, self.daten.get("antworten") or {})}
+
+    def verbund_suchen(self, bezuege: list[str]) -> dict[str, Any]:
+        return {"ok": True, "name": verbund.QUELLE_NAME, "karte": verbund.KARTE,
+                "treffer": verbund.suchen(self.ergebnis or {}, bezuege)}
+
+    async def async_verbund_status(self, hid: str, status: str, von: str, von_name: str | None) -> dict[str, Any]:
+        """Stand aus der Zentrale: in einer anderen Integration erledigt, ignoriert oder wieder geöffnet."""
+        if not any(h.get("id") == hid for h in (self.ergebnis or {}).get("hinweise") or []):
+            return {"ok": False, "fehler": "Hinweis nicht gefunden"}
+        a = self.daten["antworten"].get(hid) or {}
+        if verbund.status({"antwort": a.get("antwort")}) == status or status == "spaeter":
+            return {"ok": True, "unveraendert": True}
+        if status == "offen":
+            if not a.get("verbund"):  # nur zurücknehmen, was die Zentrale gesetzt hat
+                return {"ok": True, "unveraendert": True}
+            await self.async_antwort(hid, "wieder", verbund_von={"von": von})
+            return {"ok": True}
+        await self.async_antwort(hid, "erledigt" if status == "erledigt" else "ignorieren", verbund_von={
+            "von": von, "von_name": von_name or von, "status": status, "zeit": self._jetzt()})
+        return {"ok": True}
+
+    async def _verbund_melden(self, hid: str, status: str) -> None:
+        """Eigene Antwort an die Zentrale (peBs Assistent ab 1.69.0) – dort gilt sie für dieselbe Sache überall."""
+        if not self.hass.services.has_service(VERBUND_ZENTRALE, "verbund_status"):
+            return
+        e = next((x for x in verbund.eintraege(self.ergebnis or {}, self.daten.get("antworten") or {})
+                  if x["id"] == hid), None)
+        if not e:
+            return
+        try:
+            await self.hass.services.async_call(VERBUND_ZENTRALE, "verbund_status", {
+                "herkunft": DOMAIN, "id": hid, "status": status, "titel": e["titel"], "schluessel": e["schluessel"],
+                "bezuege": e["bezuege"]}, blocking=True)
+        except Exception as err:  # noqa: BLE001 – die Zentrale ist Zusatz
+            _LOGGER.debug("Zentrale nicht erreicht: %s", err)
 
     async def async_abo(self, abo_id: str, status: str | None, notiz: str | None,
                         zuruecksetzen: bool = False) -> dict[str, Any]:

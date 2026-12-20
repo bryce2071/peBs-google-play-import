@@ -44,3 +44,17 @@
 - Von selbst rollt die Karte nur über `PebsPosition.zeigen(el)`: nur so weit, dass der Anfang zu sehen ist
   (`{ ganz: true }`: das ganze Element, wenn es passt) – kein `scrollIntoView` mit `block: "start"`/`"center"`, nie von
   selbst ganz nach oben. `{ oben: true }` nur für Sprünge aus einer anderen Karte (Link mit Parameter).
+
+## peBs-Verbund (ab 1.4.0)
+
+- Zentrale im peBs Assistenten (ab 1.69.0, Beschreibung dort in `docs/verbund.md`). `verbund.py` (ohne HA): Bezug
+  `bestellnr:` = Bestellnummer ohne „..N“ (groß, ohne Leerzeichen – gleich wie peBs Kontoauszüge ab 1.36.0 an
+  Google-Buchungen, `verbund.google_nr` dort), je Abo alle Nummern aus `nr` und `verlauf`, je Kauf seine Nummer. Thema =
+  Art des Hinweises, außer `preis` → `preiserhoehung` und `unklar` → `ausgeblieben` (wie in peBs Kontoauszüge). Stand:
+  erledigt | ignorieren → ignoriert | spaeter. Koordinator: Dienste `verbund_eintraege`, `verbund_status`
+  (`async_verbund_status`: erledigt/ignoriert → Antwort mit `verbund`; offen nimmt nur zurück, was die Zentrale gesetzt
+  hat), `verbund_suchen`; eigene Antworten meldet `_verbund_melden`, nach jeder Auswertung Ereignis
+  `pebs_verbund_geaendert`. `auswertung.hinweise` gibt `verbund` (von_name …) an den Hinweis. Karte: gemeinsamer Baustein
+  `PebsVerbund` (gleich in allen peBs-Karten, nach „Weitergeben“) unter jedem Hinweis und im aufgeklappten Abo,
+  Marke „erledigt in …“, Sprung `?pebs_abo=<id>` / `?pebs_kauf=<id>` (`_sprungLesen`, wartet auf die Daten).
+  Test: `tests/test_verbund.py`.

@@ -104,6 +104,46 @@
           "description": "Delete own status and note."
         }
       }
+    },
+    "verbund_eintraege": {
+      "name": "Network: notices",
+      "description": "For the hub in peBs Assistent (peBs network): all notices with state, topic, references and link."
+    },
+    "verbund_status": {
+      "name": "Network: take over state",
+      "description": "From the hub: a notice was done, ignored or reopened in another integration.",
+      "fields": {
+        "id": {
+          "name": "Notice",
+          "description": "Notice id."
+        },
+        "status": {
+          "name": "State",
+          "description": "offen, erledigt, ignoriert or spaeter."
+        },
+        "von": {
+          "name": "From",
+          "description": "Domain of the integration."
+        },
+        "von_name": {
+          "name": "From (name)",
+          "description": "Name of the integration."
+        },
+        "notiz": {
+          "name": "Note",
+          "description": "Optional."
+        }
+      }
+    },
+    "verbund_suchen": {
+      "name": "Network: find subscriptions and purchases",
+      "description": "For the hub: subscriptions and purchases matching order numbers of other integrations – read only.",
+      "fields": {
+        "bezuege": {
+          "name": "References",
+          "description": "List like [\"bestellnr:GPA.0000-0000-0000-00000\"]."
+        }
+      }
     }
   }
 }
