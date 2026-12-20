@@ -176,21 +176,48 @@ def hinweise(abo_liste: list[dict[str, Any]], liste: list[dict[str, Any]], heute
     return h
 
 
+def _neuer_preis(t: dict[str, Any], alt: float | None) -> None:
+    """Termin als erste Zahlung zum neuen Preis kennzeichnen (bisheriger Preis in ``preis_alt``)."""
+    t["neuer_preis"] = True
+    t["preis_alt"] = alt
+    if alt and t.get("betrag"):
+        t["titel"] = f"{t['titel']} (neuer Preis, bisher {eur(alt)})"
+
+
 def termine(abo_liste: list[dict[str, Any]], heute: str, monate: int = TERMINE_MONATE) -> list[dict[str, Any]]:
-    """Erwartete Zahlungen, Ende von Probeabos und gekündigten Abos, Preisänderungen – für Kalender und Karte."""
+    """Erwartete Zahlungen, Ende von Probeabos und gekündigten Abos, Preisänderungen – für Kalender und Karte.
+
+    Eine angekündigte Preisänderung ist keine Abbuchung: Sie steht bei der ersten Zahlung zum neuen Preis
+    (``neuer_preis``, ``preis_alt``). Eine eigene Zeile (``art`` „preis“, ohne ``betrag``, mit ``preis_neu`` und
+    ``preis_alt``) gibt es nur, wenn im Zeitraum keine Zahlung zum neuen Preis mehr kommt – sonst sah sie wie eine
+    zweite Abbuchung aus."""
     bis = plus_tage(heute, int(monate * 30.5))
     aus: list[dict[str, Any]] = []
     for a in abo_liste:
+        alt, neu, ab = a["preis"], a["preis_neu"], a["preis_ab"]
+        preis_aenderung = bool(neu and ab and a["status"] in ("aktiv", "probe"))
+        drin = False  # steht die Preisänderung schon bei einer Zahlung?
         if a["status"] == "probe" and a["probe_ende"]:
-            aus.append({"datum": a["probe_ende"], "art": "probe_ende", "abo": a["id"], "name": a["name"],
-                        "betrag": a["preis"], "titel": f"Probeabo {a['name']} endet – danach {eur(a['preis'])}"
-                        if a["preis"] else f"Probeabo {a['name']} endet"})
+            neu_danach = preis_aenderung and a["probe_ende"] >= ab
+            danach = neu if neu_danach else alt
+            t = {"datum": a["probe_ende"], "art": "probe_ende", "abo": a["id"], "name": a["name"], "betrag": danach,
+                 "titel": f"Probeabo {a['name']} endet – danach {eur(danach)}" if danach
+                 else f"Probeabo {a['name']} endet"}
+            if neu_danach and heute <= t["datum"] <= bis:
+                _neuer_preis(t, alt)
+                drin = True
+            aus.append(t)
         if a["status"] == "aktiv" and a["naechste"]:
             d, n = a["naechste"], 0
             while d and d <= bis and n < 60:
-                betrag = a["preis_neu"] if a["preis_ab"] and d >= a["preis_ab"] else a["preis"]
-                aus.append({"datum": d, "art": "zahlung", "abo": a["id"], "name": a["name"], "betrag": betrag,
-                            "titel": f"{a['name']}: {eur(betrag)}" if betrag else a["name"]})
+                zum_neuen = preis_aenderung and d >= ab
+                betrag = neu if zum_neuen else alt
+                t = {"datum": d, "art": "zahlung", "abo": a["id"], "name": a["name"], "betrag": betrag,
+                     "titel": f"{a['name']}: {eur(betrag)}" if betrag else a["name"]}
+                if zum_neuen and not drin and d >= heute:
+                    _neuer_preis(t, alt)
+                    drin = True
+                aus.append(t)
                 if not a["zyklus"]:
                     break
                 n += 1
@@ -198,9 +225,10 @@ def termine(abo_liste: list[dict[str, Any]], heute: str, monate: int = TERMINE_M
         if a["status"] == "gekuendigt" and a["ende"]:
             aus.append({"datum": a["ende"], "art": "ende", "abo": a["id"], "name": a["name"], "betrag": None,
                         "titel": f"{a['name']} endet (gekündigt)"})
-        if a["preis_ab"] and a["preis_ab"] >= heute and a["status"] in ("aktiv", "probe"):
-            aus.append({"datum": a["preis_ab"], "art": "preis", "abo": a["id"], "name": a["name"],
-                        "betrag": a["preis_neu"], "titel": f"{a['name']}: neuer Preis {eur(a['preis_neu'])}"})
+        if preis_aenderung and ab >= heute and not drin:
+            aus.append({"datum": ab, "art": "preis", "abo": a["id"], "name": a["name"], "betrag": None,
+                        "preis_neu": neu, "preis_alt": alt,
+                        "titel": f"{a['name']}: neuer Preis {eur(neu)}" + (f" statt {eur(alt)}" if alt else "")})
     aus = [t for t in aus if t["datum"] >= heute and t["datum"] <= bis]
     aus.sort(key=lambda t: (t["datum"], t["name"].lower()))
     return aus

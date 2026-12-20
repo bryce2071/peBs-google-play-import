@@ -25,7 +25,8 @@ Probeabos und einer Karte zum Nachsehen.
 - **Hinweise:** Probeabo endet (ab 14 Tage vorher), Jahresabo verlängert sich (ab 30 Tage vorher), Preisänderung,
   keine Zahlung mehr, Kauf eines Familienmitglieds, Stand einer Erstattung – mit „Erledigt“, „Später“, „Ignorieren“.
 - **Kalender** „peBs Google Play Abos“ mit den erwarteten Abbuchungen, dem Ende von Probeabos und gekündigten Abos
-  und Preisänderungen.
+  und Preisänderungen. Eine angekündigte Preisänderung ist keine eigene Abbuchung: Sie steht bei der ersten Abbuchung
+  zum neuen Preis („neuer Preis, bisher …“); nur wenn im Zeitraum keine mehr kommt, als eigener Termin ohne Betrag.
 - **Für andere Integrationen:** [peBs Kontoauszüge](https://github.com/bryce2071/peBs-kontoauszuege) holt die Belege
   von hier (Dienst `kaeufe`) und zeigt an jeder Abbuchung von Google, was gekauft wurde.
 

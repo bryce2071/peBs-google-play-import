@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.2.0";
+  const VERSION = "1.2.1";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -54,7 +54,7 @@
   const preisVon = (k) => (k.richtung === "ein" ? -(k.betrag || 0) : (k.gesamt || k.betrag || 0));
   const zahlungen = (n) => `${zahlF(n)} ${n === 1 ? "Zahlung" : "Zahlungen"}`;
   const STATUS_FARBE = { probe: "orange", aktiv: "gruen", gekuendigt: "rot", beendet: "grau", unklar: "grau" };
-  const TERMIN_ART = { zahlung: "Abbuchung", probe_ende: "Probeabo endet – danach kostenpflichtig", ende: "endet (gekündigt)", preis: "neuer Preis" };
+  const TERMIN_ART = { zahlung: "Abbuchung", probe_ende: "Probeabo endet – danach kostenpflichtig", ende: "endet (gekündigt)", preis: "neuer Preis – keine Abbuchung" };
   const LINKS = {
     abos: "https://play.google.com/store/account/subscriptions",
     verlauf: "https://play.google.com/store/account/orderhistory",
@@ -2961,7 +2961,7 @@
         <div class="kpis">${kpis}</div>
         ${hinweise.length ? `<h3><ha-icon icon="mdi:lightbulb-on-outline"></ha-icon>Wichtig<span class="r"><a href="#" data-tab="hinweise">alle ${zahlF(kz.hinweise_offen || 0)}</a></span></h3>${hinweise.map((h) => this._hinweisHtml(h)).join("")}` : ""}
         <h3><ha-icon icon="mdi:calendar-clock"></ha-icon>Nächste Termine</h3>
-        ${termine.length ? termine.map((t) => `<div class="zeile klickbar" data-aktion="zuabo|${esc(t.abo)}"><div><div class="n">${esc(t.name)}</div><div class="u">${datum(t.datum)} · ${esc(TERMIN_ART[t.art] || "")}</div></div><div class="b ${t.art === "probe_ende" ? "minus" : ""}">${ok(t.betrag) ? eur(t.betrag) : ""}</div></div>`).join("") : `<div class="leer">Keine anstehenden Zahlungen</div>`}
+        ${termine.length ? termine.map((t) => this._terminZeile(t)).join("") : `<div class="leer">Keine anstehenden Zahlungen</div>`}
         <h3><ha-icon icon="mdi:chart-bar"></ha-icon>Ausgaben je Monat</h3>
         <div class="leg"><span><i style="background:#34a853"></i>Abos</span><span><i style="background:${BLAU}"></i>Einzelne Käufe</span></div>
         <div class="chart" data-chart="monate"></div>
@@ -2980,6 +2980,18 @@
         if (f === "beendet" && !["beendet", "unklar"].includes(a.status)) return false;
         return !s || `${a.name} ${a.app} ${a.artikel} ${a.entwickler} ${a.nr} ${a.notiz}`.toLowerCase().includes(s);
       });
+    }
+
+    // Eine Zeile „Nächste Termine“. Eine Preisänderung ist keine Abbuchung: bei der ersten Zahlung zum neuen Preis
+    // steht „neuer Preis, bisher …“; eine eigene Zeile (art „preis“) bekommt rechts keinen Betrag.
+    _terminZeile(t) {
+      const preisZeile = t.art === "preis";
+      const neu = t.preis_neu ?? t.betrag;
+      const u = preisZeile
+        ? `neuer Preis${ok(neu) ? ` ${eur(neu)}` : ""}${ok(t.preis_alt) ? ` statt ${eur(t.preis_alt)}` : ""} – keine Abbuchung`
+        : `${TERMIN_ART[t.art] || ""}${t.neuer_preis && ok(t.preis_alt) ? ` · neuer Preis, bisher ${eur(t.preis_alt)}` : ""}`;
+      const b = preisZeile || !ok(t.betrag) ? "" : eur(t.betrag);
+      return `<div class="zeile klickbar" data-aktion="zuabo|${esc(t.abo)}"><div><div class="n">${esc(t.name)}</div><div class="u">${datum(t.datum)} · ${esc(u)}</div></div><div class="b ${t.art === "probe_ende" ? "minus" : ""}">${b}</div></div>`;
     }
 
     _tab_abos() {
@@ -3006,7 +3018,7 @@
       const preis = ok(a.preis) ? `${eur(a.preis)}${ZYKLUS_KURZ[a.zyklus] || (a.zyklus ? ` / ${a.zyklus}` : "")}` : "–";
       return `<div class="zeile klickbar" data-abo="${esc(a.id)}" data-aktion="umschalten|${esc(id)}">
         <div><div class="n"><ha-icon class="symbol" icon="${aboSymbol(a)}"></ha-icon>${esc(a.name)} <span class="marke ${STATUS_FARBE[a.status] || ""}">${esc(a.status_text)}</span>${a.eigen ? ` <span class="marke grau" title="Status selbst festgelegt">eigen</span>` : ""}</div>
-          <div class="u">${esc(zeile2)}${a.preis_neu ? ` · ab ${datumK(a.preis_ab)} ${eur(a.preis_neu)}` : ""}${a.kaeufer ? ` · ${esc(a.kaeufer)}` : ""}</div></div>
+          <div class="u">${esc(zeile2)}${a.preis_neu ? ` · neuer Preis ab ${datumK(a.preis_ab)}: ${eur(a.preis_neu)}` : ""}${a.kaeufer ? ` · ${esc(a.kaeufer)}` : ""}</div></div>
         <div><div class="b">${preis}</div><div class="bu">${ok(a.preis_monat) && a.zyklus !== "Monat" ? `${eur(a.preis_monat)} im Monat` : a.zahlungen ? `${a.zahlungen}× · ${eur(a.summe, 0)}` : ""}</div></div>
         ${auf ? this._aboDetails(a) : ""}
       </div>`;
@@ -3203,6 +3215,7 @@
         uebersicht: [
           "Kacheln: laufende Abos, Abokosten im Monat und Jahr (Jahresabos anteilig), nächste Abbuchung, nächstes Ende eines Probeabos, Ausgaben in diesem Jahr und offene Hinweise.",
           "„Nächste Termine“: erwartete Abbuchungen, Ende von Probeabos und gekündigten Abos, Preisänderungen – ein Tipp öffnet das Abo. Dieselben Termine stehen im Kalender „peBs Google Play Abos“.",
+          "<b>Preisänderung:</b> Kündigt Google einen neuen Preis an, ist das keine eigene Abbuchung. Er steht bei der ersten Abbuchung zum neuen Preis – mit „neuer Preis, bisher …“ darunter. Nur wenn bis dahin (13 Monate) keine Abbuchung mehr ansteht, kommt eine eigene Zeile „neuer Preis … statt … – keine Abbuchung“, ohne Betrag rechts. Bis zum Stichtag gilt der alte Preis; so zeigt ihn auch Google selbst.",
           "„Ausgaben je Monat“: Abos und einzelne Käufe getrennt, abzüglich Erstattungen; ein Tipp auf eine Säule zeigt die Werte. „Wofür am meisten“: alle Zahlungen je App seit dem ersten Kauf – ein Tipp zeigt die Zahlungen.",
         ],
         abos: [

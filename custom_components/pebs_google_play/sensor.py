@@ -111,8 +111,11 @@ class NaechsteAbbuchung(Basis):
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         n = self.kz.get("naechste") or {}
+        # Preisänderungen: bei der ersten Zahlung zum neuen Preis „preis_alt“, eine eigene Zeile („art“ preis)
+        # ohne Betrag – sie ist keine Abbuchung
         return {"name": n.get("name"), "betrag": n.get("betrag"), "art": n.get("art"),
-                "naechste": [{"datum": t["datum"], "name": t["name"], "betrag": t["betrag"], "art": t["art"]}
+                "naechste": [{"datum": t["datum"], "name": t["name"], "betrag": t["betrag"], "art": t["art"],
+                              **{k: t[k] for k in ("preis_alt", "preis_neu") if t.get(k) is not None}}
                              for t in (self.erg.get("termine") or [])[:10]]}
 
 

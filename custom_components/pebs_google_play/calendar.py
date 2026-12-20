@@ -1,5 +1,5 @@
 """Kalender „Google Play“: erwartete Abbuchungen der Abos, Ende von Probeabos und gekündigten Abos,
-Preisänderungen."""
+Preisänderungen (bei der ersten Abbuchung zum neuen Preis, sonst als eigener Termin ohne Betrag)."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from .const import DOMAIN, SIGNAL_NEU
 from .koordinator import GooglePlay
 
 ART_TEXT = {"zahlung": "Abbuchung", "probe_ende": "Probeabo endet – danach kostenpflichtig",
-            "ende": "Abo endet (gekündigt)", "preis": "Neuer Preis"}
+            "ende": "Abo endet (gekündigt)", "preis": "Neuer Preis ab diesem Tag – keine Abbuchung"}
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddConfigEntryEntitiesCallback

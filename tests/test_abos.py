@@ -56,9 +56,53 @@ def test_preisaenderung_und_verlaengerung():
     cloud = abo(erg, "Muster Cloud")
     assert (cloud["status"], cloud["naechste"], cloud["preis"], cloud["preis_neu"], cloud["preis_ab"]) == (
         "aktiv", "2026-12-20", 49.99, 44.99, "2027-02-01")
-    cloud_termine = [(t["datum"], t["betrag"]) for t in erg["termine"] if t["abo"] == cloud["id"] and
-                     t["art"] == "zahlung"]
-    assert cloud_termine == [("2026-12-20", 49.99), ("2027-12-20", 44.99)]
+    cloud_termine = [(t["datum"], t["art"], t["betrag"]) for t in erg["termine"] if t["abo"] == cloud["id"]]
+    # die Preisänderung (ab 01.02.2027) ist keine eigene Abbuchung: sie steht bei der ersten Zahlung zum neuen Preis
+    assert cloud_termine == [("2026-12-20", "zahlung", 49.99), ("2027-12-20", "zahlung", 44.99)]
+    erste, zweite = [t for t in erg["termine"] if t["abo"] == cloud["id"]]
+    assert not erste.get("neuer_preis") and "preis_alt" not in erste
+    assert (zweite["neuer_preis"], zweite["preis_alt"]) == (True, 49.99)
+    assert zweite["titel"] == "Muster Cloud – 1 TB: 44,99 € (neuer Preis, bisher 49,99 €)"
+
+
+def _abo(**kw):
+    a = {"id": "GPA.3300-0000-0000-00099", "name": "Muster Cloud – 1 TB", "status": "aktiv", "naechste": "2026-12-20",
+         "zyklus": "Jahr", "preis": 49.99, "preis_neu": 44.99, "preis_ab": "2027-02-01", "probe_ende": None,
+         "ende": None}
+    a.update(kw)
+    return a
+
+
+def test_preisaenderung_ohne_zahlung_im_zeitraum_ist_keine_abbuchung():
+    # nur 6 Monate: die Zahlung zum neuen Preis (20.12.2027) liegt dahinter – dann eine eigene Zeile ohne Betrag
+    liste = aw.termine([_abo()], "2026-12-05", monate=6)
+    assert [(t["datum"], t["art"], t["betrag"]) for t in liste] == [("2026-12-20", "zahlung", 49.99),
+                                                                     ("2027-02-01", "preis", None)]
+    preis = liste[1]
+    assert (preis["preis_neu"], preis["preis_alt"]) == (44.99, 49.99)
+    assert preis["titel"] == "Muster Cloud – 1 TB: neuer Preis 44,99 € statt 49,99 €"
+    assert "neuer_preis" not in liste[0]
+
+
+def test_preisaenderung_einen_tag_vor_der_zahlung():
+    # angekündigt ab dem Tag vor der Verlängerung: nur eine Zeile – die Abbuchung zum neuen Preis
+    liste = aw.termine([_abo(naechste="2027-02-06", preis_ab="2027-02-05")], "2026-12-20")
+    assert [(t["datum"], t["art"], t["betrag"], t.get("preis_alt")) for t in liste] == [
+        ("2027-02-06", "zahlung", 44.99, 49.99)]
+
+
+def test_preisaenderung_monatsabo_nur_bei_der_ersten_zahlung():
+    liste = aw.termine([_abo(zyklus="Monat", preis=4.99, preis_neu=5.99, naechste="2027-01-10",
+                             preis_ab="2027-02-01")], "2027-01-01", monate=4)
+    assert [(t["datum"], t["betrag"], t.get("preis_alt")) for t in liste] == [
+        ("2027-01-10", 4.99, None), ("2027-02-10", 5.99, 4.99), ("2027-03-10", 5.99, None),
+        ("2027-04-10", 5.99, None)]
+
+
+def test_preisaenderung_beim_ende_des_probeabos():
+    liste = aw.termine([_abo(status="probe", naechste="2027-01-15", probe_ende="2027-01-15", zyklus="Monat",
+                             preis=8.49, preis_neu=9.49, preis_ab="2027-01-01")], "2026-12-20")
+    assert [(t["art"], t["betrag"], t.get("preis_alt")) for t in liste] == [("probe_ende", 9.49, 8.49)]
 
 
 def test_ereignisse_ohne_nummer_gehoeren_zum_abo_der_app():
