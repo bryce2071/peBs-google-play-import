@@ -13,7 +13,10 @@ dieselbe Sache an beiden Stellen gemeinsam erledigt wird.
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Any
+
+from . import hinweise
 
 QUELLE_NAME = "peBs Google Play"
 KARTE = "custom:pebs-google-play-karte"
@@ -56,8 +59,16 @@ def hinweis_bezuege(h: dict[str, Any], abos: dict[str, dict[str, Any]], kaeufe: 
     return [x for x in [nr_bezug((k or {}).get("nr"))] if x]
 
 
-def status(h: dict[str, Any]) -> str:
-    return {"erledigt": "erledigt", "ignorieren": "ignoriert", "spaeter": "spaeter"}.get(h.get("antwort") or "", "offen")
+def status(h: dict[str, Any], heute: str | None = None) -> str:
+    """offen | erledigt | ignoriert | spaeter – ab 1.6.0 aus den Zuständen von „Zu tun“ (nichts zu tun → erledigt, nein –
+    mache ich nicht → ignoriert). ``antwort`` darf der Stand am Hinweis, die gespeicherte Antwort oder (bis 1.5) nur das
+    Wort sein."""
+    a = h.get("antwort")
+    if isinstance(a, str):
+        a = {"antwort": a} if a else None
+    a = a or {}
+    st = a["status"] if "zu" in a and "offen" in a else hinweise.stand(a, heute or date.today().isoformat())["status"]
+    return hinweise.VERBUND.get(st, "offen")
 
 
 def eintraege(ergebnis: dict[str, Any], antworten: dict[str, Any]) -> list[dict[str, Any]]:

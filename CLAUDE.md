@@ -82,13 +82,30 @@
   `bestellnr:` = Bestellnummer ohne „..N“ (groß, ohne Leerzeichen – gleich wie peBs Kontoauszüge ab 1.36.0 an
   Google-Buchungen, `verbund.google_nr` dort), je Abo alle Nummern aus `nr` und `verlauf`, je Kauf seine Nummer. Thema =
   Art des Hinweises, außer `preis` → `preiserhoehung` und `unklar` → `ausgeblieben` (wie in peBs Kontoauszüge). Stand:
-  erledigt | ignorieren → ignoriert | spaeter. Koordinator: Dienste `verbund_eintraege`, `verbund_status`
+  erledigt | ignoriert | spaeter (ab 1.6.0 aus den Zuständen von „Zu tun“, siehe unten). Koordinator: Dienste `verbund_eintraege`, `verbund_status`
   (`async_verbund_status`: erledigt/ignoriert → Antwort mit `verbund`; offen nimmt nur zurück, was die Zentrale gesetzt
   hat), `verbund_suchen`; eigene Antworten meldet `_verbund_melden`, nach jeder Auswertung Ereignis
   `pebs_verbund_geaendert`. `auswertung.hinweise` gibt `verbund` (von_name …) an den Hinweis. Karte: gemeinsamer Baustein
   `PebsVerbund` (gleich in allen peBs-Karten, nach „Weitergeben“) unter jedem Hinweis und im aufgeklappten Abo,
   Marke „erledigt in …“, Sprung `?pebs_abo=<id>` / `?pebs_kauf=<id>` (`_sprungLesen`, wartet auf die Daten).
   Test: `tests/test_verbund.py`.
+
+## Hinweise abhaken wie „Zu tun“ (ab 1.6.0)
+
+- Wunsch des Nutzers (20./27.12.2026): Hinweise in allen peBs-Integrationen im gleichen Stil und mit denselben Antworten
+  wie „Zu tun“ im peBs Assistenten (Vorlage peBs Krankenkassenleistungen 1.14.0, gleich in peBs Kontoauszüge 1.47.0,
+  Strom & Wasser 1.26.0, Versicherungen 1.30.0).
+- `hinweise.py` (ohne HA, wie in peBs Kontoauszüge; hier `ALIAS` „wieder“ = offen, `SPAETER_STANDARD_TAGE` = 7 wie bisher,
+  `neu_lesen` liest das alte Feld `antwort` samt `bis`): Zustände, `antwort_neu`, `stand`, `VERBUND`, `text`,
+  `umstellen` (Antworten bis 1.5 {antwort erledigt|ignorieren|spaeter, bis, zeit}, `async_laden` stellt um).
+- `auswertung.hinweise`: `antwort` = Stand (nur wenn beantwortet, vorher nur das Wort), `offen` = stand.offen (zählt auch
+  zu prüfen, zu klären, wartet), `verbund` wie bisher. `verbund.status(h, heute)` nimmt Stand, gespeicherte Antwort oder
+  das alte Wort. Dienst `antwort` (Schema `auswertung.ANTWORTEN`, Feld `spaeter`) → `koordinator.async_antwort`
+  (Antwort ok, status, spaeter, text, vorher).
+- Karte (gleicher Aufbau wie in peBs Kontoauszüge): Konstanten `AUFGABE_STATUS` … `statusWahl`, `_hinweisHtml` (Kreis
+  `hhaken`, Chips, `select.st-wahl[data-hinweis]` → `_aenderung` → `_hStatusWahl`, `_hSpaeterHtml`), `_hAntwort`,
+  `_a_hzurueck` („Rückgängig“ in `_meldung(text, aktion)`), `_tab_hinweise` mit `_hBereichHtml` „Zurückgestellt“ und
+  „Erledigt“ (Zahl `.g-zahl.grau`). Hilfe: „Wichtig zu wissen“ und Tab Hinweise. Test: `tests/test_hinweise_status.py`.
 
 ## Weitere zeigen: Ansicht bleibt stehen (ab 1.4.2)
 

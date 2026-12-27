@@ -50,7 +50,8 @@ SCHEMA_AKTUALISIEREN = vol.Schema({vol.Optional("neu", default=False): cv.boolea
                                    vol.Optional("warten", default=False): cv.boolean})
 SCHEMA_DATEN = vol.Schema({vol.Optional("teile"): vol.All(cv.ensure_list, [vol.In(TEILE)])})
 SCHEMA_KAEUFE = vol.Schema({vol.Optional("ab"): vol.Any(None, cv.date)})
-SCHEMA_ANTWORT = vol.Schema({vol.Required("hinweis_id"): cv.string, vol.Required("antwort"): vol.In(ANTWORTEN)})
+SCHEMA_ANTWORT = vol.Schema({vol.Required("hinweis_id"): cv.string, vol.Required("antwort"): vol.In(ANTWORTEN),
+                             vol.Optional("spaeter"): cv.string})
 SCHEMA_VERBUND_STATUS = vol.Schema({
     vol.Required("id"): cv.string, vol.Required("status"): vol.In(VERBUND_STATUS),
     vol.Optional("von", default=""): cv.string, vol.Optional("von_name"): cv.string, vol.Optional("notiz"): cv.string,
@@ -94,7 +95,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         return _gp(hass).kaeufe_fuer_andere(ab.isoformat() if ab else None)
 
     async def _antwort(call: ServiceCall) -> ServiceResponse:
-        return await _gp(hass).async_antwort(call.data["hinweis_id"], call.data["antwort"])
+        return await _gp(hass).async_antwort(call.data["hinweis_id"], call.data["antwort"],
+                                             spaeter=call.data.get("spaeter"))
 
     async def _verbund_eintraege(call: ServiceCall) -> ServiceResponse:
         return _gp(hass).verbund_eintraege()

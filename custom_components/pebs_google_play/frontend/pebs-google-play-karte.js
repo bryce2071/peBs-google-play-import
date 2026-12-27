@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.5.0";
+  const VERSION = "1.6.0";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -25,6 +25,29 @@
     ["hinweise", "Hinweise", "mdi:lightbulb-on-outline"],
     ["abruf", "Abruf & Hilfe", "mdi:email-sync-outline"],
   ];
+
+  // Hinweise abhaken (ab 1.6.0) – dieselben Zustände wie „Zu tun“ im peBs Assistenten, gleich in den peBs-Karten mit
+  // Hinweisen. Abgeschlossen sind erledigt und die drei ohne Tun (nichts zu tun, nein – mache ich nicht, ignoriert);
+  // „später“ stellt einen Hinweis bis zu einem Tag zurück.
+  const AUFGABE_STATUS = [["offen", "offen"], ["zu_pruefen", "zu prüfen"], ["zu_klaeren", "zu klären"], ["wartet", "wartet auf Antwort"], ["erledigt", "erledigt"], ["hat_sich_erledigt", "nichts zu tun"], ["abgelehnt", "nein – mache ich nicht"], ["ignoriert", "ignoriert"]];
+  const STATUS_NAME = { ...Object.fromEntries(AUFGABE_STATUS), spaeter: "später" };
+  const STATUS_ABSCHLUSS = ["erledigt", "hat_sich_erledigt", "abgelehnt", "ignoriert"];
+  const STATUS_OHNE_TUN = { hat_sich_erledigt: "mdi:minus-circle-outline", abgelehnt: "mdi:close-circle-outline", ignoriert: "mdi:cancel" };
+  const tagIso = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const tagPlus = (n) => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + n); return tagIso(d); };
+  const monatPlus = (n) => {
+    const d = new Date(); d.setHours(12, 0, 0, 0);
+    const t = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n);
+    d.setDate(Math.min(t, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    return tagIso(d);
+  };
+  const tagText = (iso) => new Date(`${String(iso).slice(0, 10)}T12:00:00`).toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: String(iso).slice(0, 4) === String(new Date().getFullYear()) ? undefined : "2-digit" });
+  const SPAETER_WAHL = [["Morgen", () => tagPlus(1)], ["In 3 Tagen", () => tagPlus(3)], ["In 1 Woche", () => tagPlus(7)], ["In 2 Wochen", () => tagPlus(14)], ["In 1 Monat", () => monatPlus(1)]];
+  // Auswahl an jedem Hinweis: was noch zu tun ist (mit „später …“), darunter die Abschlüsse – wie im Assistenten
+  const statusWahl = (st, spaeter = "") => [
+    ["noch zu tun", [...AUFGABE_STATUS.filter(([k]) => !STATUS_ABSCHLUSS.includes(k)), ["spaeter", st === "spaeter" && spaeter ? `später – ab ${tagText(spaeter)}` : "später …"]]],
+    ["abschließen", AUFGABE_STATUS.filter(([k]) => STATUS_ABSCHLUSS.includes(k))],
+  ].map(([titel, liste]) => `<optgroup label="${titel}">${liste.map(([k, n]) => `<option value="${k}" ${k === st ? "selected" : ""}>${n}</option>`).join("")}</optgroup>`).join("");
 
   // ------------------------------------------------------------------ Hilfen
   const ok = (v) => typeof v === "number" && Number.isFinite(v);
@@ -363,6 +386,43 @@
     .summe { margin:2px 0 4px; }
     .googlelinks { margin-top:8px; line-height:1.7; }
     button.kopie { vertical-align:middle; }
+    /* Hinweise abhaken (ab 1.6.0) – wie „Zu tun“ im peBs Assistenten */
+    .g-zahl { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; min-width:20px; height:20px; padding:0 6px; border-radius:10px; font-size:12px; font-weight:600; line-height:1; background:var(--accent-color, #ff9800); color:var(--text-accent-color, #fff); }
+    .g-zahl.grau { background:color-mix(in srgb, var(--secondary-text-color, #727272) 20%, transparent); color:var(--primary-text-color, #212121); }
+    .hinweis .ht { display:flex; align-items:flex-start; gap:6px; } .hinweis .ht .htt { flex:1; min-width:0; }
+    button.haken { flex:none; border:0; background:none; cursor:pointer; padding:0; margin:-2px 0 0 -2px; color:var(--secondary-text-color); line-height:0; }
+    button.haken ha-icon { --mdc-icon-size:22px; } button.haken.an { color:${GRUEN}; } button.haken.an.ohne-tun { color:var(--secondary-text-color); }
+    .hinweis.zu:not(.ohne-tun) .htt { text-decoration:line-through; } .hinweis.ohne-tun .htt { font-style:italic; }
+    .hinweis.zurueck { border-left-style:dashed; }
+    .chips.h-chips { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:6px 0 2px; }
+    .chip { display:inline-flex; align-items:center; gap:3px; font-size:11px; border-radius:10px; padding:0 7px; border:1px solid var(--divider-color); color:var(--secondary-text-color); white-space:nowrap; }
+    .chip ha-icon { --mdc-icon-size:13px; }
+    .chip.gut { color:${GRUEN}; border-color:color-mix(in srgb, ${GRUEN} 50%, transparent); }
+    .chip.spaeter { color:var(--primary-color); border-color:color-mix(in srgb, var(--primary-color) 50%, transparent); }
+    .chip.wieder { background:var(--primary-color); color:var(--text-primary-color, #fff); border-color:var(--primary-color); font-weight:600; }
+    button.link.klein-link { font-size:11px; }
+    .st-wahl { border:1px solid var(--divider-color); border-radius:10px; background:transparent; color:var(--secondary-text-color); font:inherit; font-size:11px; padding:0 4px; height:20px; cursor:pointer; }
+    .st-wahl option, .st-wahl optgroup { color:initial; }
+    .st-wahl.st-zu_pruefen { color:color-mix(in srgb, var(--warning-color, #ffa600) 70%, var(--primary-text-color, #212121)); border-color:color-mix(in srgb, var(--warning-color, #ffa600) 60%, transparent); font-weight:600; }
+    .st-wahl.st-zu_klaeren { color:color-mix(in srgb, #e65100 75%, var(--primary-text-color, #212121)); border-color:color-mix(in srgb, #e65100 60%, transparent); font-weight:600; }
+    .st-wahl.st-wartet, .st-wahl.st-spaeter { color:var(--primary-color); border-color:color-mix(in srgb, var(--primary-color) 60%, transparent); font-weight:600; }
+    .st-wahl.st-erledigt { color:${GRUEN}; }
+    .st-wahl.st-hat_sich_erledigt, .st-wahl.st-abgelehnt, .st-wahl.st-ignoriert { font-style:italic; }
+    .spaeter-form { display:grid; gap:6px; margin:4px 0 8px; padding:8px 10px; border:1px solid color-mix(in srgb, var(--primary-color) 45%, transparent); border-radius:10px; background:var(--card-background-color, #fff); }
+    .spaeter-form > .klein ha-icon { --mdc-icon-size:16px; margin-right:4px; vertical-align:-3px; }
+    .spaeter-form button small { opacity:.85; font-weight:400; margin-left:2px; }
+    .sf-zeile { display:flex; gap:6px; align-items:center; flex-wrap:wrap; } .sf-zeile input { width:auto; min-width:150px; font:inherit; }
+    .aufklapp { border:0; font:inherit; cursor:pointer; display:flex; align-items:center; }
+    .aufklapp.bereich { width:100%; box-sizing:border-box; margin:16px 0 6px; padding:6px 10px; border-radius:8px; gap:8px; background:color-mix(in srgb, var(--primary-text-color, #212121) 6%, transparent); color:var(--secondary-text-color); font-size:14px; font-weight:600; text-align:left; }
+    .aufklapp.bereich ha-icon { --mdc-icon-size:18px; color:var(--secondary-text-color); flex:none; }
+    .aufklapp .ek-text { min-width:0; display:inline-flex; align-items:center; gap:6px; }
+    .aufklapp .ek-schalter { margin-left:auto; flex:none; display:inline-flex; align-items:center; gap:2px; font-size:12px; font-weight:600; color:var(--primary-color); white-space:nowrap; }
+    .aufklapp .ek-schalter ha-icon { --mdc-icon-size:18px; color:var(--primary-color); }
+    .aufklapp.fuss-knopf { width:100%; box-sizing:border-box; justify-content:flex-end; gap:2px; margin:8px 0 14px; padding:6px 10px; border-radius:8px; background:color-mix(in srgb, var(--primary-text-color, #212121) 6%, transparent); color:var(--secondary-text-color); font-size:12px; font-weight:600; }
+    .aufklapp.fuss-knopf ha-icon { --mdc-icon-size:18px; flex:none; }
+    .meldung { position:sticky; top:8px; z-index:3; }
+    button.link.meldung-knopf { font-weight:600; margin-left:6px; text-underline-offset:2px; }
+    .meldung-knopf ha-icon { --mdc-icon-size:15px; vertical-align:-2px; margin-right:2px; }
   `;
 
   // ------------------------------------------------------------------ Position halten (gleich in allen peBs-Karten)
@@ -3055,6 +3115,14 @@
 
     _aenderung(e) {
       const el = e.target;
+      if (el.matches?.("select.st-wahl[data-hinweis]")) {
+        this._hStatusWahl(el);
+        return;
+      }
+      if (el.name === "h-spaeter-datum") {
+        if (this._hSpaeter) this._hSpaeter.tag = el.value;
+        return;
+      }
       if (el.dataset.kf) {
         this._kf[el.dataset.kf] = el.value;
         this._kaufZahl = 50;
@@ -3102,19 +3170,30 @@
       if (tip) tip.style.display = "none";
     }
 
-    _meldung(text) {
+    /* Meldung über dem Inhalt; mit aktion = { aktion, text } ein Knopf darin (z. B. „Rückgängig“, ab 1.6.0) – dann
+       bleibt sie länger stehen. Sie übersteht das Neuzeichnen und bleibt beim Rollen oben im Bild. */
+    _meldung(text, aktion = null) {
       this._hinweisText = text;
-      const el = this.shadowRoot.querySelector(".meldung");
-      if (el) {
-        el.textContent = text;
-        el.style.display = text ? "block" : "none";
-      }
+      this._meldungAktion = aktion;
+      this._meldungZeigen();
       clearTimeout(this._meldungTimer);
       this._meldungTimer = setTimeout(() => {
         this._hinweisText = "";
-        const x = this.shadowRoot.querySelector(".meldung");
-        if (x) x.style.display = "none";
-      }, 6000);
+        this._meldungAktion = null;
+        this._meldungZeigen();
+      }, aktion ? 15000 : 6000);
+    }
+
+    _meldungInhalt() {
+      const a = this._meldungAktion;
+      return `${esc(this._hinweisText || "")}${a && this._hinweisText ? ` <button class="link meldung-knopf" data-aktion="${esc(a.aktion)}"><ha-icon icon="mdi:undo-variant"></ha-icon>${esc(a.text)}</button>` : ""}`;
+    }
+
+    _meldungZeigen() {
+      const el = this.shadowRoot.querySelector(".meldung");
+      if (!el) return;
+      el.innerHTML = this._meldungInhalt();
+      el.style.display = this._hinweisText ? "block" : "none";
     }
 
     async _inZwischenablage(text) {
@@ -3208,17 +3287,116 @@
       }, 1500);
     }
 
-    async _a_antwort(hid, antwort, knopf) {
-      await this._sp.speichern(knopf, async () => {
-        try {
-          await this._dienst("antwort", { hinweis_id: hid, antwort });
-          await this._laden();
-        } catch (e) {
-          this._meldung(`Speichern fehlgeschlagen: ${e.message || e}`);
-          throw e;
-        }
-      });
+    // ---------- Hinweise abhaken (ab 1.6.0) – wie „Zu tun“ im peBs Assistenten
+
+    async _hAntwort(id, status, spaeter = "", zurueck = null) {
+      let r;
+      try {
+        r = await this._dienst("antwort", { hinweis_id: id, antwort: status, ...(spaeter ? { spaeter } : {}) });
+      } catch (e) {
+        this._meldung(`Speichern fehlgeschlagen: ${e.message || e}`);
+        return;
+      }
+      if (r?.ok === false) {
+        this._meldung(r.fehler || "Nicht gespeichert.");
+        return;
+      }
+      this._hSpaeter = null;
+      PebsVerbund.vergessen(); // die Zentrale erledigt dasselbe in den anderen Integrationen
+      await this._laden();
+      const v = zurueck || r?.vorher || { status: "offen", spaeter: "" };
+      const z = { id, status: v.status === "spaeter" && v.spaeter ? "spaeter" : v.status || "offen", spaeter: v.status === "spaeter" ? v.spaeter || "" : "" };
+      z.text = z.status === "spaeter" ? `Wieder zurückgestellt – kommt ${tagText(z.spaeter)} wieder.` : `Wieder „${STATUS_NAME[z.status] || z.status}“.`;
+      this._hZurueck = z;
+      this._meldung(r?.text || "Gespeichert.", { aktion: "hzurueck", text: "Rückgängig" });
     }
+
+    // Auswahl am Hinweis geändert; „später …“ fragt erst nach dem Tag
+    async _hStatusWahl(el) {
+      const id = el.dataset.hinweis;
+      const vorher = el.dataset.vorher || "offen";
+      const neu = el.value;
+      el.blur();
+      const zurueck = { status: vorher, spaeter: el.dataset.spaeter || "" };
+      if (neu === "spaeter") {
+        el.value = vorher;
+        this._hSpaeter = { id, tag: "", vorher: zurueck };
+        this._darstellen();
+        PebsPosition.zeigen(this.shadowRoot.querySelector(`[data-anker="h-spaeter:${CSS.escape(id)}"]`), { ganz: true });
+        return;
+      }
+      if (neu === vorher) return;
+      await this._hAntwort(id, neu, "", zurueck);
+    }
+
+    _a_hhaken(id, wert, el) {
+      return this._hAntwort(id, wert, "", { status: el.dataset.vorher || "offen", spaeter: el.dataset.spaeter || "" });
+    }
+
+    _a_hzurueckholen(id, _w, el) {
+      return this._hAntwort(id, "offen", "", { status: "spaeter", spaeter: el.dataset.spaeter || "" });
+    }
+
+    _a_hspaeter(id, tag) {
+      return this._hAntwort(id, "spaeter", tag, this._hSpaeter?.vorher);
+    }
+
+    _a_hspaeterdatum(id) {
+      const tag = this.shadowRoot.querySelector('input[name="h-spaeter-datum"]')?.value || this._hSpaeter?.tag || "";
+      if (!tag || tag < tagPlus(1)) {
+        this._meldung("Bitte einen Tag ab morgen wählen.");
+        return null;
+      }
+      return this._hAntwort(id, "spaeter", tag, this._hSpaeter?.vorher);
+    }
+
+    _a_hspaeterweg() {
+      this._hSpaeter = null;
+      this._darstellen();
+    }
+
+    async _a_hzurueck() {
+      const z = this._hZurueck;
+      if (!z) return;
+      this._hZurueck = null;
+      try {
+        const r = await this._dienst("antwort", { hinweis_id: z.id, antwort: z.status, ...(z.status === "spaeter" ? { spaeter: z.spaeter } : {}) });
+        PebsVerbund.vergessen();
+        await this._laden();
+        this._meldung(r?.ok === false ? r.fehler || "Nicht zurückgesetzt." : z.text);
+      } catch (e) {
+        this._meldung(`Zurücksetzen fehlgeschlagen: ${e.message || e}`);
+      }
+    }
+
+    _a_hbereich(key) {
+      this._hBereich = this._hBereich || new Set();
+      if (this._hBereich.has(key)) this._hBereich.delete(key); else this._hBereich.add(key);
+      this._darstellen();
+      PebsPosition.zeigen(this.shadowRoot.querySelector(`[data-anker="h-bereich:${CSS.escape(key)}"]`));
+    }
+
+    // Zugeklappter Bereich als Balken – offen mit „… zuklappen“ auch am Ende (wie im peBs Assistenten); die Zahl ist
+    // grau, sie zählt nicht mit (nur offene Hinweise zählen bis ins Menü)
+    _hBereichHtml(key, titel, liste, icon) {
+      if (!liste.length) return "";
+      const auf = !!this._hBereich?.has(key);
+      const oben = `<button class="aufklapp bereich" data-aktion="hbereich|${key}" data-anker="h-bereich:${key}" aria-expanded="${auf}"><ha-icon icon="${icon}"></ha-icon><span class="ek-text">${titel} <span class="g-zahl grau">${liste.length}</span></span><span class="ek-schalter">${auf ? "zuklappen" : "aufklappen"}<ha-icon icon="mdi:chevron-${auf ? "up" : "down"}"></ha-icon></span></button>`;
+      if (!auf) return oben;
+      return `${oben}${liste.map((h) => this._hinweisHtml(h)).join("")}<button class="aufklapp fuss-knopf" data-aktion="hbereich|${key}"><span>„${titel}“ zuklappen</span><ha-icon icon="mdi:chevron-up"></ha-icon></button>`;
+    }
+
+    /* Wann soll der Hinweis wiederkommen? Ein Tipp auf einen Tag stellt ihn zurück, ein eigener Tag mit „Übernehmen“. */
+    _hSpaeterHtml(hid) {
+      const knopf = ([text, tag]) => { const t = tag(); return `<button data-aktion="hspaeter|${esc(hid)}|${t}">${text} <small>${esc(tagText(t))}</small></button>`; };
+      return `<div class="spaeter-form" data-anker="h-spaeter:${esc(hid)}">
+        <div class="klein"><ha-icon icon="mdi:alarm-snooze"></ha-icon>Wann soll der Hinweis wiederkommen? Bis dahin steht er zugeklappt unter „Zurückgestellt“, ab dem Tag wieder oben – mit „wieder da“.</div>
+        <div class="knoepfe">${SPAETER_WAHL.map(knopf).join("")}</div>
+        <div class="sf-zeile"><input type="date" name="h-spaeter-datum" min="${tagPlus(1)}" max="${tagPlus(730)}" value="${esc(this._hSpaeter?.tag || "")}" aria-label="Eigener Tag">
+          <span class="knoepfe" style="margin:0"><button data-aktion="hspaeterdatum|${esc(hid)}">Übernehmen</button><button data-aktion="hspaeterweg">Abbrechen</button></span></div>
+      </div>`;
+    }
+
 
     async _a_abospeichern(id, _x, knopf) {
       const box = knopf.closest(".det");
@@ -3286,7 +3464,7 @@
           <div class="stand">${esc(stand)}<br>${kz.kaeufe ? `${zahlungen(kz.kaeufe)} · ${zahlF((d.abos || []).length)} Abos` : ""}</div></div>
         ${this._hilfeAllgemein()}
         <div class="tabs">${tabs}</div>
-        <div class="meldung box" style="display:${this._hinweisText ? "block" : "none"}">${esc(this._hinweisText || "")}</div>
+        <div class="meldung box" style="display:${this._hinweisText ? "block" : "none"}">${this._meldungInhalt()}</div>
         <div class="inhalt">${this._hilfeTab(this._tab)}${inhalt}</div>
         <div class="tip"></div>
       </ha-card>`;
@@ -3520,15 +3698,32 @@
 
     // ---------- Tab Hinweise
 
+    /* Ein Hinweis (ab 1.6.0 wie „Zu tun“ im peBs Assistenten): Kreis zum Abhaken vor dem Titel, darunter der Stand
+       („wieder da“, „kommt … wieder“, „erledigt am …“, „… in … am …“ aus einer anderen peBs-Integration) und die
+       Auswahl mit allen Zuständen – „später …“ fragt nach dem Tag. */
     _hinweisHtml(h) {
-      const wg = PebsWeitergeben.knoepfe(this, { id: `hinweis:${h.id}`, titel: `${{ hoch: "Wichtig", mittel: "Prüfen" }[h.schwere] || "Hinweis"}: ${h.titel}`, aufgabe: h.titel, frist: h.art === "probe" || h.art === "verlaengerung" ? h.datum : "", text: h.text, quelle: HERKUNFT, tags: ["Finanzen"] });
+      const s = h.antwort || {};
+      const st = s.status || "offen";
+      const zu = !!s.zu;
+      const ohneTun = zu ? STATUS_OHNE_TUN[st] || "" : "";
       const vb = h.verbund;  // ab 1.4.0: in einer anderen Integration erledigt
-      return `<div class="hinweis ${h.schwere} ${h.offen ? "" : "zu"}"><div class="ht">${esc(h.titel)}${h.offen ? "" : ` <span class="marke grau">${esc({ erledigt: "erledigt", ignorieren: "ignoriert", spaeter: "später" }[h.antwort] || "erledigt")}${vb?.von_name ? ` in ${esc(vb.von_name)}` : ""}</span>`}</div>
+      const antwortText = st === "spaeter" ? `später – ab ${datum(s.spaeter)}` : st !== "offen" ? STATUS_NAME[st] || st : "";
+      const wg = PebsWeitergeben.knoepfe(this, { id: `hinweis:${h.id}`, titel: `${{ hoch: "Wichtig", mittel: "Prüfen" }[h.schwere] || "Hinweis"}: ${h.titel}`, aufgabe: h.titel, frist: h.art === "probe" || h.art === "verlaengerung" ? h.datum : "", text: [h.text, antwortText ? `Deine Antwort: ${antwortText}` : ""].filter(Boolean).join("\n\n"), quelle: HERKUNFT, tags: ["Finanzen"] });
+      const marke = !zu ? "" : vb?.von_name ? `${STATUS_NAME[st] || st} in ${vb.von_name}${vb.zeit ? ` am ${datum(String(vb.zeit).slice(0, 10))}` : ""}` : `${STATUS_NAME[st] || st}${s.zeit ? ` am ${datum(String(s.zeit).slice(0, 10))}` : ""}${s.von === "claude" ? " · von Claude" : ""}`;
+      const haken = `<button class="haken ${zu ? "an" : ""} ${ohneTun ? "ohne-tun" : ""}" data-aktion="hhaken|${esc(h.id)}|${zu ? "offen" : "erledigt"}" data-vorher="${esc(st)}" data-spaeter="${esc(s.spaeter || "")}" title="${zu ? `wieder öffnen (${esc(STATUS_NAME[st] || st)})` : "erledigt"}"><ha-icon icon="${zu ? ohneTun || "mdi:checkbox-marked-circle" : "mdi:checkbox-blank-circle-outline"}"></ha-icon></button>`;
+      const chips = `<div class="chips h-chips">${[
+        s.wieder ? `<span class="chip wieder"><ha-icon icon="mdi:alarm"></ha-icon>wieder da</span>` : "",
+        st === "spaeter" ? `<span class="chip spaeter"><ha-icon icon="mdi:alarm-snooze"></ha-icon>kommt ${esc(tagText(s.spaeter))} wieder</span><button class="link klein-link" data-aktion="hzurueckholen|${esc(h.id)}" data-spaeter="${esc(s.spaeter)}">jetzt zurückholen</button>` : "",
+        marke ? `<span class="chip ${st === "erledigt" ? "gut" : ""}"${s.notiz ? ` title="${esc(s.notiz)}"` : ""}>${esc(marke)}</span>` : "",
+        `<select class="st-wahl st-${esc(st)}" data-hinweis="${esc(h.id)}" data-vorher="${esc(st)}" data-spaeter="${esc(s.spaeter || "")}" title="Zustand ändern" aria-label="Zustand von „${esc(h.titel)}“">${statusWahl(st, s.spaeter)}</select>`,
+      ].join("")}</div>`;
+      return `<div class="hinweis ${h.schwere} ${zu ? "zu" : ""} ${ohneTun ? "ohne-tun" : ""} ${st === "spaeter" ? "zurueck" : ""}"><div class="ht">${haken}<span class="htt">${esc(h.titel)}</span></div>
         <div class="hx">${esc(h.text)}</div>
+        ${chips}
+        ${this._hSpaeter?.id === h.id ? this._hSpaeterHtml(h.id) : ""}
         ${wg}
         ${PebsVerbund.html(this, { herkunft: DOMAIN, id: h.id, schluessel: PebsWeitergeben.schluessel({ quelle: HERKUNFT, id: `hinweis:${h.id}` }), bezuege: this._verbundBezuege(h) })}
-        <div class="knoepfe">${h.offen ? `<button data-aktion="antwort|${esc(h.id)}|erledigt">Erledigt</button><button data-aktion="antwort|${esc(h.id)}|spaeter">Später</button><button data-aktion="antwort|${esc(h.id)}|ignorieren">Ignorieren</button>` : `<button data-aktion="antwort|${esc(h.id)}|wieder">Wieder zeigen</button>`}
-        ${h.abo ? `<button data-aktion="zuabo|${esc(h.abo)}">Abo ansehen</button>` : ""}${h.art === "probe" || h.art === "verlaengerung" ? `<a class="knopf" href="${LINKS.abos}" target="_blank" rel="noopener noreferrer">Abos bei Google Play</a>` : ""}</div></div>`;
+        <div class="knoepfe">${h.abo ? `<button data-aktion="zuabo|${esc(h.abo)}">Abo ansehen</button>` : ""}${h.art === "probe" || h.art === "verlaengerung" ? `<a class="knopf" href="${LINKS.abos}" target="_blank" rel="noopener noreferrer">Abos bei Google Play</a>` : ""}</div></div>`;
     }
 
     // peBs-Verbund (ab 1.4.0): Bestellnummer ohne „..N“ – wie verbund.py (und peBs Kontoauszüge an Google-Buchungen)
@@ -3550,9 +3745,12 @@
     _tab_hinweise() {
       const h = this._d.hinweise || [];
       const offen = h.filter((x) => x.offen);
-      const zu = h.filter((x) => !x.offen);
+      // ab 1.6.0: zurückgestellte und abgeschlossene zugeklappt darunter (wie „Zu tun“ im peBs Assistenten)
+      const spaeter = h.filter((x) => !x.offen && x.antwort?.status === "spaeter");
+      const zu = h.filter((x) => !x.offen && x.antwort?.status !== "spaeter");
       return `${offen.map((x) => this._hinweisHtml(x)).join("") || `<div class="leer">Alles in Ordnung 👍</div>`}
-        ${zu.length ? `<h3><ha-icon icon="mdi:check-all"></ha-icon>Erledigt und ignoriert</h3>${zu.map((x) => this._hinweisHtml(x)).join("")}` : ""}`;
+        ${this._hBereichHtml("spaeter", "Zurückgestellt", spaeter, "mdi:alarm-snooze")}
+        ${this._hBereichHtml("erledigt", "Erledigt", zu, "mdi:check-all")}`;
     }
 
     // ---------- Tab Abruf & Hilfe
@@ -3603,6 +3801,7 @@
 
     _hilfeAllgemein() {
       return this._hilfe("allgemein", "Wichtig zu wissen", [
+        "<b>Hinweise abhaken wie „Zu tun“ (neu in 1.6):</b> Hinweise hakst du ab wie Aufgaben im peBs Assistenten: Kreis vor dem Titel oder Auswahl darunter – offen, zu prüfen, zu klären, wartet auf Antwort, später … (bis zu einem Tag), erledigt, nichts zu tun, nein – mache ich nicht, ignoriert – mit „Rückgängig“. Zurückgestellte und erledigte stehen zugeklappt unter den offenen. Genauer im Tab „Hinweise“ unter „So funktioniert's“.",
         "<b>Dazu in anderen Integrationen (neu in 1.4):</b> Unter jedem Hinweis und in jedem aufgeklappten Abo steht zugeklappt „Dazu in anderen Integrationen: …“, wenn die Zentrale im peBs Assistenten (ab 1.69) etwas dazu findet – über die Bestellnummer: die Abbuchungen und Hinweise in peBs Kontoauszüge (ab 1.36), Claude-Fragen und Aufgaben. Antippen zeigt alles, „Öffnen“ springt hin. „Erledigt“ oder „Ignorieren“ hier gilt über die Zentrale auch dort, wo dieselbe Sache steht – etwa die Preiserhöhung eines Abos und „Teurer: …“ in peBs Kontoauszüge, oder „keine Zahlung mehr“ und „Abbuchung ausgeblieben“; umgekehrt steht hier dann „erledigt in …“. „Wieder zeigen“ öffnet es überall wieder.",
         "<b>Woher die Daten kommen:</b> Google Play schickt zu jedem Kauf, jeder Verlängerung und jedem Probeabo eine Mail – dazu Kündigungen, Erinnerungen („Testzeitraum endet“, „wird verlängert“, „Vorteile enden bald“), Preisänderungen und Antworten auf Erstattungsanträge. Diese Integration liest sie über den peBs Assistenten (dessen E-Mail-Postfach) – nur lesend und nur Mails von Google Play sowie PayPal-Belege zu Zahlungen an Google. Eine Schnittstelle, über die Google die Käufe direkt herausgibt, gibt es nicht.",
         "<b>Immer aktuell:</b> Neue Mails holt sie alle paar Stunden (einstellbar) und auf Knopfdruck im Tab „Abruf &amp; Hilfe“. Jede Mail wird nur einmal gelesen; gespeichert wird nur in Home Assistant.",
@@ -3638,7 +3837,7 @@
         ],
         hinweise: [
           "<b>Probeabo endet</b> (ab 14 Tage vorher, die letzten 3 Tage rot), <b>Jahresabo verlängert sich</b> (ab 30 Tage vorher), <b>Preiserhöhung/-senkung</b>, <b>keine Zahlung mehr</b>, <b>Kauf eines Familienmitglieds</b> (30 Tage) und <b>Erstattung</b> (beantragt, abgelehnt, erstattet).",
-          "Je Hinweis: „Erledigt“, „Später“ (7 Tage) oder „Ignorieren“; „Wieder zeigen“ holt ihn zurück. Darunter Kopieren, Teilen, Als Aufgabe (mit Frist) und Claude fragen.",
+          "<b>Abhaken wie „Zu tun“ (neu in 1.6):</b> Vor jedem Hinweis steht ein Kreis – antippen hakt ihn als erledigt ab, noch einmal antippen öffnet ihn wieder. Darunter die Auswahl wie im peBs Assistenten: <i>offen</i>, <i>zu prüfen</i>, <i>zu klären</i>, <i>wartet auf Antwort</i> und <i>später …</i> (morgen, in 3 Tagen, 1 Woche, 2 Wochen, 1 Monat oder ein eigener Tag), zum Abschließen <i>erledigt</i>, <i>nichts zu tun</i>, <i>nein – mache ich nicht</i> und <i>ignoriert</i>. Nach jeder Änderung steht oben <b>Rückgängig</b>. Zurückgestellte stehen zugeklappt unter „Zurückgestellt“ und kommen am gewählten Tag mit „wieder da“ zurück, Abgeschlossenes zugeklappt unter „Erledigt“. Nur offene Hinweise zählen (auch „zu prüfen“, „zu klären“, „wartet auf Antwort“). Frühere Antworten gelten weiter. Darunter Kopieren, Teilen, Als Aufgabe (mit Frist) und Claude fragen.",
         ],
         abruf: [
           "<b>Zuletzt aktualisiert (neu in 1.5):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.",

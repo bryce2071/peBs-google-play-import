@@ -40,10 +40,19 @@ antwort:
       selector:
         select:
           options:
-            - "erledigt"
-            - "ignorieren"
+            - "offen"
+            - "zu_pruefen"
+            - "zu_klaeren"
+            - "wartet"
             - "spaeter"
-            - "wieder"
+            - "erledigt"
+            - "hat_sich_erledigt"
+            - "abgelehnt"
+            - "ignoriert"
+    spaeter:
+      example: "2027-01-15"
+      selector:
+        date:
 abo:
   fields:
     id:

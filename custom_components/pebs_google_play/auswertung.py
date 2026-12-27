@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from . import hinweise as hinw
 from .abos import abos as abos_bewerten
 from .abos import basis_nr
 from .google import produkt, zusammenfuehren
@@ -18,7 +19,10 @@ KAUF_ARTEN = {"kauf": "Kauf", "abo": "Abo abgeschlossen", "verlaengerung": "Abo 
               "familie": "Kauf eines Familienmitglieds", "zahlung": "Zahlung über PayPal",
               "karte": "Zahlung mit der PayPal Card", "rueckzahlung": "Erstattung"}
 ZYKLUS_TEXT = {"Woche": "pro Woche", "Monat": "pro Monat", "Quartal": "pro Quartal", "Jahr": "pro Jahr"}
-ANTWORTEN = ("erledigt", "ignorieren", "spaeter", "wieder")
+# ab 1.6.0 die Zustände von „Zu tun“ im peBs Assistenten (hinweise.STATUS) und „spaeter“ (mit Tag); die alten Werte
+# (ignorieren, wieder) gelten weiter
+ANTWORTEN = ("offen", "zu_pruefen", "zu_klaeren", "wartet", "spaeter", "erledigt", "hat_sich_erledigt", "abgelehnt",
+             "ignoriert", "ignorieren", "wieder", "zuruecksetzen", "nichts_zu_tun", "nein")
 ERSTATTUNG_TITEL = {"erstattet": "Erstattet", "abgelehnt": "Erstattung abgelehnt", "beantragt": "Erstattung beantragt"}
 SPAETER_TAGE = 7
 PROBE_HINWEIS_TAGE = 14  # so lange vor dem Ende eines Probeabos erscheint der Hinweis
@@ -164,15 +168,13 @@ def hinweise(abo_liste: list[dict[str, Any]], liste: list[dict[str, Any]], heute
                               + (" Die Gutschrift kommt auf die Zahlungsmethode des Kaufs." if e["status"] ==
                                  "erstattet" else "")})
     antworten = antworten or {}
-    for x in h:
-        a = antworten.get(x["id"]) or {}
-        status = a.get("antwort") or ""
-        if status == "spaeter" and a.get("bis") and a["bis"] <= heute:
-            status = ""
-        x["antwort"] = status
-        x["offen"] = status not in ("erledigt", "ignorieren", "spaeter")
-        if isinstance(a.get("verbund"), dict) and status:  # ab 1.4.0: in einer anderen Integration erledigt
-            x["verbund"] = {k: a["verbund"].get(k) for k in ("von", "von_name", "status", "zeit")}
+    for x in h:  # ab 1.6.0 mit den Zuständen von „Zu tun“ (hinweise.stand); antwort = Stand, nur wenn beantwortet
+        a = antworten.get(x["id"])
+        st = hinw.stand(a, heute)
+        x["antwort"] = st if a else None
+        x["offen"] = st["offen"]
+        if isinstance(st.get("verbund"), dict) and st["status"] != "offen":  # ab 1.4.0: anderswo erledigt
+            x["verbund"] = {k: st["verbund"].get(k) for k in ("von", "von_name", "status", "zeit")}
     reihenfolge = {"hoch": 0, "mittel": 1, "info": 2}
     h.sort(key=lambda x: (not x["offen"], reihenfolge[x["schwere"]], x["datum"] or ""))
     return h

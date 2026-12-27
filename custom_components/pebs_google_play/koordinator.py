@@ -17,7 +17,7 @@ from homeassistant.helpers.event import async_call_later, async_track_time_chang
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
-from . import auswertung, verbund
+from . import auswertung, hinweise, verbund
 from .const import (
     ASSISTENT_DOMAIN,
     ASSISTENT_POSTFACH,
@@ -98,6 +98,7 @@ class GooglePlay:
             if k in daten and isinstance(v, type(daten[k])):
                 daten[k] = v
         daten["anpassungen"].setdefault("abos", {})
+        hinweise.umstellen(daten["antworten"])  # Antworten bis 1.5 → Zustände von „Zu tun“ (ab 1.6.0)
         self.daten = daten
 
     def _speichern_spaeter(self) -> None:
@@ -264,24 +265,36 @@ class GooglePlay:
 
     # ------------------------------------------------------------------ Eingaben
 
-    async def async_antwort(self, hinweis_id: str, antwort: str,
-                            verbund_von: dict[str, Any] | None = None) -> dict[str, Any]:
-        vorher = verbund.status({"antwort": (self.daten["antworten"].get(hinweis_id) or {}).get("antwort")})
-        if antwort == "wieder":
+    async def async_antwort(self, hinweis_id: str, antwort: str, verbund_von: dict[str, Any] | None = None,
+                            spaeter: str | None = None) -> dict[str, Any]:
+        """Antwort auf einen Hinweis (ab 1.6.0 mit den Zuständen von „Zu tun“ im peBs Assistenten, ``hinweise``):
+        offen, zu_pruefen, zu_klaeren, wartet, spaeter (mit Tag, ohne 7 Tage), erledigt, hat_sich_erledigt, abgelehnt,
+        ignoriert; „ignorieren“ und „wieder“ gelten weiter. Antwort {ok, status, spaeter, text, vorher} – vorher für
+        „Rückgängig“ in der Karte."""
+        heute = dt_util.now().date().isoformat()
+        alt = hinweise.neu_lesen(self.daten["antworten"].get(hinweis_id))
+        vor = hinweise.stand(alt, heute)
+        vorher = verbund.status({"antwort": alt}, heute)
+        try:
+            neu = hinweise.antwort_neu(antwort, spaeter, heute, self._jetzt(), "verbund" if verbund_von else "hand")
+        except ValueError as err:
+            return {"ok": False, "fehler": str(err)}
+        if neu is None:
             self.daten["antworten"].pop(hinweis_id, None)
         else:
-            eintrag = {"antwort": antwort, "zeit": self._jetzt()}
-            if antwort == "spaeter":
-                eintrag["bis"] = (dt_util.now().date() + dt.timedelta(days=auswertung.SPAETER_TAGE)).isoformat()
+            if alt.get("notiz"):
+                neu["notiz"] = alt["notiz"]
             if verbund_von:  # aus der Zentrale (ab 1.4.0): wer es wo erledigt hat
-                eintrag["verbund"] = verbund_von
-            self.daten["antworten"][hinweis_id] = eintrag
+                neu["verbund"] = verbund_von
+            self.daten["antworten"][hinweis_id] = neu
         self._speichern_spaeter()
         await self.async_berechnen("Antwort")
-        nachher = verbund.status({"antwort": (self.daten["antworten"].get(hinweis_id) or {}).get("antwort")})
+        nachher = verbund.status({"antwort": self.daten["antworten"].get(hinweis_id)}, heute)
         if not verbund_von and nachher != vorher:
             self.hass.async_create_task(self._verbund_melden(hinweis_id, nachher))
-        return {"ok": True}
+        st = hinweise.stand(self.daten["antworten"].get(hinweis_id), heute)
+        return {"ok": True, "status": st["status"], "spaeter": st.get("spaeter", ""), "text": hinweise.text(st),
+                "vorher": {"status": vor["status"], "spaeter": vor.get("spaeter", "")}}
 
     # ------------------------------------------------------------------ peBs-Verbund (ab 1.4.0)
 
@@ -298,14 +311,14 @@ class GooglePlay:
         if not any(h.get("id") == hid for h in (self.ergebnis or {}).get("hinweise") or []):
             return {"ok": False, "fehler": "Hinweis nicht gefunden"}
         a = self.daten["antworten"].get(hid) or {}
-        if verbund.status({"antwort": a.get("antwort")}) == status or status == "spaeter":
+        if verbund.status({"antwort": a}) == status or status == "spaeter":
             return {"ok": True, "unveraendert": True}
         if status == "offen":
             if not a.get("verbund"):  # nur zurücknehmen, was die Zentrale gesetzt hat
                 return {"ok": True, "unveraendert": True}
-            await self.async_antwort(hid, "wieder", verbund_von={"von": von})
+            await self.async_antwort(hid, "offen", verbund_von={"von": von})
             return {"ok": True}
-        await self.async_antwort(hid, "erledigt" if status == "erledigt" else "ignorieren", verbund_von={
+        await self.async_antwort(hid, "erledigt" if status == "erledigt" else "ignoriert", verbund_von={
             "von": von, "von_name": von_name or von, "status": status, "zeit": self._jetzt()})
         return {"ok": True}
 

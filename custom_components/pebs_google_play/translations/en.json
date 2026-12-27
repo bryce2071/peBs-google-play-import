@@ -71,7 +71,7 @@
     },
     "antwort": {
       "name": "Answer hint",
-      "description": "Mark a hint as done, ignore it, show it later or show it again.",
+      "description": "Set the state of a hint – like “To do” in peBs Assistent (open, to check, to clarify, waiting for answer, later with a day, done, nothing to do, no – won't do, ignored).",
       "fields": {
         "hinweis_id": {
           "name": "Hint",
@@ -79,7 +79,11 @@
         },
         "antwort": {
           "name": "Answer",
-          "description": "erledigt, ignorieren, spaeter (7 days) or wieder."
+          "description": "offen, zu_pruefen, zu_klaeren, wartet, spaeter, erledigt, hat_sich_erledigt (nothing to do), abgelehnt (won't do) or ignoriert; ignorieren and wieder still work."
+        },
+        "spaeter": {
+          "name": "Later until",
+          "description": "Day from which the hint is shown again (with “spaeter”; without a day 7 days)."
         }
       }
     },

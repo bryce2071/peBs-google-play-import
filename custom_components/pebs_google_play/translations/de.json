@@ -71,7 +71,7 @@
     },
     "antwort": {
       "name": "Hinweis beantworten",
-      "description": "Einen Hinweis erledigen, ignorieren, später zeigen oder wieder zeigen.",
+      "description": "Zustand eines Hinweises setzen – wie „Zu tun“ im peBs Assistenten (offen, zu prüfen, zu klären, wartet auf Antwort, später mit Tag, erledigt, nichts zu tun, nein – mache ich nicht, ignoriert).",
       "fields": {
         "hinweis_id": {
           "name": "Hinweis",
@@ -79,7 +79,11 @@
         },
         "antwort": {
           "name": "Antwort",
-          "description": "erledigt, ignorieren, spaeter (7 Tage) oder wieder."
+          "description": "offen, zu_pruefen, zu_klaeren, wartet, spaeter, erledigt, hat_sich_erledigt (nichts zu tun), abgelehnt (nein – mache ich nicht) oder ignoriert; ignorieren und wieder gelten weiter."
+        },
+        "spaeter": {
+          "name": "Später bis",
+          "description": "Tag, ab dem der Hinweis wieder oben steht (bei „spaeter“; ohne Tag 7 Tage)."
         }
       }
     },

@@ -29,7 +29,8 @@ Probeabos und einer Karte zum Nachsehen.
   nicht, heißt es zuerst „keine Zahlung mehr“, nach 90 Tagen „beendet – keine Zahlung mehr“. Den Status kann man je
   Abo selbst festlegen und eine Notiz dazuschreiben.
 - **Hinweise:** Probeabo endet (ab 14 Tage vorher), Jahresabo verlängert sich (ab 30 Tage vorher), Preisänderung,
-  keine Zahlung mehr, Kauf eines Familienmitglieds, Stand einer Erstattung – mit „Erledigt“, „Später“, „Ignorieren“.
+  keine Zahlung mehr, Kauf eines Familienmitglieds, Stand einer Erstattung – abzuhaken wie „Zu tun“ im peBs Assistenten (ab 1.6.0: offen, zu prüfen, zu klären,
+  wartet auf Antwort, später … bis zu einem Tag, erledigt, nichts zu tun, nein – mache ich nicht, ignoriert; mit „Rückgängig“).
 - **Kalender** „peBs Google Play Abos“ mit den erwarteten Abbuchungen, dem Ende von Probeabos und gekündigten Abos
   und Preisänderungen. Eine angekündigte Preisänderung ist keine eigene Abbuchung: Sie steht bei der ersten Abbuchung
   zum neuen Preis („neuer Preis, bisher …“); nur wenn im Zeitraum keine mehr kommt, als eigener Termin ohne Betrag.
@@ -71,7 +72,7 @@ neu lesen“.
 | `pebs_google_play.aktualisieren` | Neue Mails jetzt holen (`neu`: alle neu lesen; `warten`: bis zu 25 s auf das Ergebnis warten, sonst läuft der Abruf im Hintergrund weiter) |
 | `pebs_google_play.daten` | Auswertung für die Karte (`teile`: nur diese Teile) |
 | `pebs_google_play.kaeufe` | Für andere Integrationen: alle Belege (Play und PayPal) wie gelesen, optional `ab` Datum |
-| `pebs_google_play.antwort` | Hinweis erledigen, ignorieren, später, wieder zeigen |
+| `pebs_google_play.antwort` | Zustand eines Hinweises wie „Zu tun“ (ab 1.6.0): `hinweis_id`, `antwort` (offen, zu_pruefen, zu_klaeren, wartet, spaeter mit `spaeter` = Tag – ohne 7 Tage –, erledigt, hat_sich_erledigt, abgelehnt, ignoriert; ignorieren und wieder gelten weiter). Antwort `{ok, status, spaeter, text, vorher}` |
 | `pebs_google_play.abo` | Eigener Status (`aktiv`, `probe`, `gekuendigt`, `beendet`, leer = wie erkannt) und Notiz eines Abos; `zuruecksetzen` |
 
 Kommen neue Belege dazu, feuert das Ereignis `pebs_google_play_neue_belege` (Zahl der neuen und aller Belege).
