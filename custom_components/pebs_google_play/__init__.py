@@ -29,6 +29,7 @@ from .const import (
     DIENST_AKTUALISIEREN,
     DIENST_ANTWORT,
     DIENST_DATEN,
+    DIENST_EINTRAG_ERLEDIGT,
     DIENST_KAEUFE,
     DIENST_VERBUND_EINTRAEGE,
     DIENST_VERBUND_STATUS,
@@ -61,6 +62,18 @@ SCHEMA_ABO = vol.Schema({
     vol.Required("id"): cv.string, vol.Optional("status"): vol.Any(None, "", vol.In(ABO_STATUS)),
     vol.Optional("notiz"): vol.Any(None, cv.string), vol.Optional("zuruecksetzen", default=False): cv.boolean,
 })
+
+
+# ab 1.7.0: Claude hakt einen Hinweis ab – ruft der peBs Assistent auf (Aufbau wie in peBs Kontoauszüge)
+SCHEMA_EINTRAG_ERLEDIGT = vol.Schema({
+    vol.Required("ziel"): vol.All(cv.string, vol.Length(min=1, max=160)),
+    vol.Optional("auftrag", default=""): vol.All(cv.string, vol.Length(max=40)),
+    vol.Optional("grund", default=""): vol.All(cv.string, vol.Length(max=500)),
+    vol.Optional("antwort", default=""): vol.All(cv.string, vol.Length(max=1000)),
+    vol.Optional("rueckgaengig", default=False): cv.boolean,
+    vol.Optional("ziele", default=list): vol.All(cv.ensure_list, vol.Length(max=20),
+                                                 [vol.All(cv.string, vol.Length(max=160))]),
+}, extra=vol.REMOVE_EXTRA)
 
 
 def _gp(hass: HomeAssistant) -> GooglePlay:
@@ -105,6 +118,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         d = call.data
         return await _gp(hass).async_verbund_status(d["id"], d["status"], d.get("von") or "", d.get("von_name"))
 
+    async def _eintrag_erledigt(call: ServiceCall) -> ServiceResponse:
+        d = call.data
+        return await _gp(hass).async_eintrag_erledigt(d["ziel"], d["auftrag"], d["grund"], d["antwort"],
+                                                      d["rueckgaengig"], d["ziele"])
+
     async def _verbund_suchen(call: ServiceCall) -> ServiceResponse:
         return _gp(hass).verbund_suchen(list(call.data["bezuege"]))
 
@@ -123,6 +141,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     anmelden(DIENST_VERBUND_EINTRAEGE, _verbund_eintraege, vol.Schema({}), SupportsResponse.ONLY)
     anmelden(DIENST_VERBUND_STATUS, _verbund_status, SCHEMA_VERBUND_STATUS, SupportsResponse.OPTIONAL)
     anmelden(DIENST_VERBUND_SUCHEN, _verbund_suchen, SCHEMA_VERBUND_SUCHEN, SupportsResponse.ONLY)
+    anmelden(DIENST_EINTRAG_ERLEDIGT, _eintrag_erledigt, SCHEMA_EINTRAG_ERLEDIGT, SupportsResponse.OPTIONAL)
     return True
 
 

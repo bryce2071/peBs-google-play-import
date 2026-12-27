@@ -73,6 +73,7 @@ neu lesen“.
 | `pebs_google_play.daten` | Auswertung für die Karte (`teile`: nur diese Teile) |
 | `pebs_google_play.kaeufe` | Für andere Integrationen: alle Belege (Play und PayPal) wie gelesen, optional `ab` Datum |
 | `pebs_google_play.antwort` | Zustand eines Hinweises wie „Zu tun“ (ab 1.6.0): `hinweis_id`, `antwort` (offen, zu_pruefen, zu_klaeren, wartet, spaeter mit `spaeter` = Tag – ohne 7 Tage –, erledigt, hat_sich_erledigt, abgelehnt, ignoriert; ignorieren und wieder gelten weiter). Antwort `{ok, status, spaeter, text, vorher}` |
+| `pebs_google_play.eintrag_erledigt` | Ab 1.7.0, ruft der peBs Assistent auf: Claude hakt einen Hinweis ab, wenn du in der Rückfrage sagst, dass er für dich erledigt ist (`rueckgaengig`: wieder wie davor) |
 | `pebs_google_play.abo` | Eigener Status (`aktiv`, `probe`, `gekuendigt`, `beendet`, leer = wie erkannt) und Notiz eines Abos; `zuruecksetzen` |
 
 Kommen neue Belege dazu, feuert das Ereignis `pebs_google_play_neue_belege` (Zahl der neuen und aller Belege).

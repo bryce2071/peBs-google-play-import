@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.6.0";
+  const VERSION = "1.7.0";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -3708,7 +3708,9 @@
       const ohneTun = zu ? STATUS_OHNE_TUN[st] || "" : "";
       const vb = h.verbund;  // ab 1.4.0: in einer anderen Integration erledigt
       const antwortText = st === "spaeter" ? `später – ab ${datum(s.spaeter)}` : st !== "offen" ? STATUS_NAME[st] || st : "";
-      const wg = PebsWeitergeben.knoepfe(this, { id: `hinweis:${h.id}`, titel: `${{ hoch: "Wichtig", mittel: "Prüfen" }[h.schwere] || "Hinweis"}: ${h.titel}`, aufgabe: h.titel, frist: h.art === "probe" || h.art === "verlaengerung" ? h.datum : "", text: [h.text, antwortText ? `Deine Antwort: ${antwortText}` : ""].filter(Boolean).join("\n\n"), quelle: HERKUNFT, tags: ["Finanzen"] });
+      // ab 1.7.0: nicht abgeschlossene Hinweise darf Claude abhaken (Dienst eintrag_erledigt, peBs Assistent ab 1.68.0)
+      const erledigen = !zu ? { domain: DOMAIN, ziel: `hinweis:${h.id}`, was: `Hinweis „${h.titel}“` } : null;
+      const wg = PebsWeitergeben.knoepfe(this, { id: `hinweis:${h.id}`, titel: `${{ hoch: "Wichtig", mittel: "Prüfen" }[h.schwere] || "Hinweis"}: ${h.titel}`, aufgabe: h.titel, frist: h.art === "probe" || h.art === "verlaengerung" ? h.datum : "", text: [h.text, antwortText ? `Deine Antwort: ${antwortText}` : ""].filter(Boolean).join("\n\n"), quelle: HERKUNFT, tags: ["Finanzen"] , erledigen });
       const marke = !zu ? "" : vb?.von_name ? `${STATUS_NAME[st] || st} in ${vb.von_name}${vb.zeit ? ` am ${datum(String(vb.zeit).slice(0, 10))}` : ""}` : `${STATUS_NAME[st] || st}${s.zeit ? ` am ${datum(String(s.zeit).slice(0, 10))}` : ""}${s.von === "claude" ? " · von Claude" : ""}`;
       const haken = `<button class="haken ${zu ? "an" : ""} ${ohneTun ? "ohne-tun" : ""}" data-aktion="hhaken|${esc(h.id)}|${zu ? "offen" : "erledigt"}" data-vorher="${esc(st)}" data-spaeter="${esc(s.spaeter || "")}" title="${zu ? `wieder öffnen (${esc(STATUS_NAME[st] || st)})` : "erledigt"}"><ha-icon icon="${zu ? ohneTun || "mdi:checkbox-marked-circle" : "mdi:checkbox-blank-circle-outline"}"></ha-icon></button>`;
       const chips = `<div class="chips h-chips">${[
@@ -3813,6 +3815,7 @@
         "<b>Markieren und kopieren:</b> Texte und Zahlen lange antippen (Handy, Tablet) oder mit der Maus ziehen bzw. doppelt klicken – dann wie gewohnt kopieren. Bestellnummer und PayPal-Code haben ein eigenes Kopier-Symbol. Solange etwas markiert ist, aktualisiert sich die Karte nicht.",
         "<b>✕ zum Leeren:</b> Steht in einem Suchfeld etwas, zeigt es rechts ein ✕ – ein Tipp darauf leert es, ohne dass die Tastatur aufgeht.",
         "<b>Weitergeben und fragen:</b> Unter jedem aufgeklappten Abo, Kauf und Hinweis stehen <b>Kopieren</b>, <b>Teilen</b>, <b>Als Aufgabe</b> (z. B. „Probeabo kündigen“ mit Frist) und <b>Claude fragen</b> (über den peBs Assistenten). Unter der letzten Antwort von Claude steht <b>Antworten</b> (neu in 1.3): Das Feld öffnet sich genau dort, und Claude sieht beim Antworten seine Antwort davor.",
+        "<b>Claude hakt mit ab (neu in 1.7):</b> Fragst du Claude zu einem Hinweis, der noch nicht abgeschlossen ist, und schreibst, dass er für dich erledigt oder in Ordnung ist, hakt Claude ihn selbst ab – unter der Antwort steht, was abgehakt wurde, mit „Rückgängig“ (dann steht der Hinweis wieder wie davor, auch mit „zu prüfen“ oder „später“); am Hinweis steht „erledigt · von Claude“. Über die Zentrale gilt das auch dort, wo dieselbe Sache steht, etwa in peBs Kontoauszüge.",
         "<b>Ansicht bleibt stehen (neu in 1.2):</b> Was du antippst, bleibt an seiner Stelle auf dem Bildschirm – auch wenn die Karte neu zeichnet oder kurz lädt. Verschwindet es (etwa weil es erledigt ist), rückt das Nächste an seinen Platz. Aufgeklapptes rollt nur so weit ins Bild, dass sein Anfang zu sehen ist – nie mehr von selbst ganz nach oben. Sobald du selbst rollst, hält die Karte nichts mehr fest.",
       ]);
     }

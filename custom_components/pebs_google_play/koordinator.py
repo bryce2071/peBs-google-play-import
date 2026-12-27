@@ -296,6 +296,65 @@ class GooglePlay:
         return {"ok": True, "status": st["status"], "spaeter": st.get("spaeter", ""), "text": hinweise.text(st),
                 "vorher": {"status": vor["status"], "spaeter": vor.get("spaeter", "")}}
 
+    async def async_eintrag_erledigt(self, ziel: str, auftrag: str = "", grund: str = "", antwort: str = "",
+                                     rueckgaengig: bool = False, ziele: list[str] | None = None) -> dict[str, Any]:
+        """Für den peBs Assistenten (Dienst ``eintrag_erledigt``, ab 1.7.0): Claude hakt einen Hinweis ab, weil du
+        in der Rückfrage („Claude fragen“) gesagt hast, dass er für dich erledigt ist – Zustand „erledigt“ mit von
+        „claude“, auftrag und der Notiz „Von Claude abgehakt – deine Antwort: …“; die Antwort davor steht in
+        ``frueher``. rueckgaengig: die damals abgehakten (ziele) wieder so stellen wie davor – nur, solange sie noch so
+        stehen, wie Claude sie abgehakt hat. Antwort {ok, text, ziele}."""
+        if not str(ziel or "").startswith("hinweis:"):
+            return {"ok": False, "ziele": [],
+                    "text": f"Diesen Eintrag gibt es in {verbund.QUELLE_NAME} nicht zum Abhaken."}
+        hid = ziel.split(":", 1)[1]
+        antworten = self.daten["antworten"]
+        h = next((x for x in (self.ergebnis or {}).get("hinweise") or [] if x.get("id") == hid), None)
+        titel = (h or {}).get("titel") or "Hinweis"
+        if rueckgaengig:
+            ids = [z.split(":", 1)[1] for z in (ziele or [ziel]) if str(z).startswith("hinweis:")]
+            offen = [i for i in dict.fromkeys(ids) if (antworten.get(i) or {}).get("von") == "claude"
+                     and antworten[i].get("status") == "erledigt"
+                     and (not auftrag or antworten[i].get("auftrag") == auftrag)]
+            if not offen:
+                return {"ok": False, "ziele": [],
+                        "text": f"„{titel}“ wurde inzwischen von Hand geändert – nichts zurückgenommen."}
+            for i in offen:
+                frueher = antworten[i].get("frueher")
+                await self._antwort_ersetzen(i, dict(frueher) if frueher else None)
+            return {"ok": True, "ziele": [f"hinweis:{i}" for i in offen],
+                    "text": f"Hinweis „{titel}“ steht wieder so wie davor."}
+        if h is None:
+            return {"ok": False, "ziele": [], "text": "Den Hinweis gibt es nicht mehr."}
+        alt = hinweise.neu_lesen(antworten.get(hid))
+        st = hinweise.stand(alt, self.heute())
+        if st["zu"]:
+            return {"ok": True, "ziele": [],
+                    "text": f"Hinweis „{titel}“ war schon „{hinweise.STATUS_TEXT.get(st['status'], st['status'])}“."}
+        notiz = f"Von Claude abgehakt – deine Antwort: {grund}" if grund else "Von Claude abgehakt"
+        if alt.get("notiz"):
+            notiz = f"{alt['notiz']}\n{notiz}"
+        neu: dict[str, Any] = {"status": "erledigt", "zeit": self._jetzt(), "von": "claude", "auftrag": auftrag[:40],
+                               "notiz": notiz[:600]}
+        if alt:
+            neu["frueher"] = {k: v for k, v in alt.items() if k != "frueher"}
+        await self._antwort_ersetzen(hid, neu)
+        return {"ok": True, "ziele": [ziel], "text": f"Hinweis „{titel}“ als erledigt markiert."}
+
+    async def _antwort_ersetzen(self, hid: str, neu: dict[str, Any] | None) -> None:
+        """Antwort eines Hinweises ersetzen (None = wieder offen), neu rechnen und – wie ``async_antwort`` – den
+        geänderten Stand an die Zentrale melden (ab 1.7.0, für ``async_eintrag_erledigt``)."""
+        heute = self.heute()
+        vorher = verbund.status({"antwort": self.daten["antworten"].get(hid)}, heute)
+        if neu is None:
+            self.daten["antworten"].pop(hid, None)
+        else:
+            self.daten["antworten"][hid] = neu
+        self._speichern_spaeter()
+        await self.async_berechnen("Antwort von Claude")
+        nachher = verbund.status({"antwort": self.daten["antworten"].get(hid)}, heute)
+        if nachher != vorher:
+            self.hass.async_create_task(self._verbund_melden(hid, nachher))
+
     # ------------------------------------------------------------------ peBs-Verbund (ab 1.4.0)
 
     def verbund_eintraege(self) -> dict[str, Any]:
