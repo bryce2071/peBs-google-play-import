@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.7.0";
+  const VERSION = "1.8.0";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -2499,6 +2499,7 @@
             kontext: PebsWeitergeben.kuerzen([e.titel, e.text].filter(Boolean).join("\n\n"), 4000), text, wann,
             ...(stunden ? { stunden: Number(stunden) } : {}), pfad: `${window.location.pathname}${window.location.search}`.slice(0, 300),
             ...(f.auf ? { antwort_auf: f.auf } : {}), ...(e.erledigen ? { erledigen: e.erledigen } : {}),
+            ...(PebsWeitergeben.reiterVon(karte) ? { reiter: PebsWeitergeben.reiterVon(karte) } : {}),
           },
         });
         const a = (r && r.response) || {};
@@ -2512,6 +2513,77 @@
       } finally {
         el.disabled = false;
       }
+    }
+
+    // ---- Fragen an Claude zählen (orange Zahl am Eintrag, am Bereich und am Reiter)
+
+    static reiterVon(karte) {
+      try {
+        const r = karte && typeof karte.pebsReiter === "function" ? karte.pebsReiter() : "";
+        const t = String(r || "").trim();
+        return /^[^\s<>"'`\\/?#&]{1,40}$/.test(t) ? t : "";
+      } catch (x) {
+        return "";
+      }
+    }
+
+    static claudeWerte(karte) {
+      const h = karte && karte._hass;
+      const st = h && h.states && h.states[PebsWeitergeben.CLAUDE_SENSOR];
+      return (st && st.attributes) || {};
+    }
+
+    static claudeOffen(karte, ...eintraege) {
+      const s = PebsWeitergeben.claudeWerte(karte).claude_schluessel;
+      if (!s || typeof s !== "object") return 0;
+      return eintraege.flat(4).filter(Boolean).reduce((n, e) => {
+        const k = typeof e === "string" ? e : PebsWeitergeben.schluessel(e);
+        return n + (Number(s[k]) || 0);
+      }, 0);
+    }
+
+    static claudeAnzahl(karte, quelle, ...ids) {
+      return PebsWeitergeben.claudeOffen(karte, ids.flat(4).filter((id) => id !== undefined && id !== null && id !== "").map((id) => ({ id: String(id), quelle })));
+    }
+
+    static claudeJeReiter(karte, quelle, reiter = [], rest = reiter[0]) {
+      const r = PebsWeitergeben.claudeWerte(karte).claude_reiter;
+      const q = r && typeof r === "object" && r[quelle] && typeof r[quelle] === "object" ? r[quelle] : {};
+      const aus = {};
+      reiter.forEach((x) => { aus[x] = 0; });
+      Object.entries(q).forEach(([x, n]) => {
+        const ziel = Object.prototype.hasOwnProperty.call(aus, x) ? x : rest;
+        if (ziel !== undefined) aus[ziel] = (aus[ziel] || 0) + (Number(n) || 0);
+      });
+      return aus;
+    }
+
+    static claudeReiter(karte, quelle, reiter) {
+      const r = PebsWeitergeben.claudeWerte(karte).claude_reiter;
+      const q = r && typeof r === "object" ? r[quelle] : null;
+      if (!q || typeof q !== "object") return 0;
+      if (reiter === undefined || reiter === null) return Object.values(q).reduce((n, x) => n + (Number(x) || 0), 0);
+      return Number(q[String(reiter)]) || 0;
+    }
+
+    static claudeZahl(karte, n, opt = {}) {
+      const z = Number(n) || 0;
+      if (z <= 0) return "";
+      if (karte) PebsWeitergeben.binden(karte);
+      const titel = opt.titel || `${z === 1 ? "1 Frage" : `${z} Fragen`} an Claude – offen oder die Antwort noch nicht gesehen`;
+      return `<span class="pebs-claude-zahl" title="${PebsWeitergeben.esc(titel)}"><ha-icon icon="mdi:chat-question-outline"></ha-icon>${z > 99 ? "99+" : z}</span>`;
+    }
+
+    static claudeNeu(karte, hass) {
+      const st = hass && hass.states && hass.states[PebsWeitergeben.CLAUDE_SENSOR];
+      if (!karte || karte.__pebsClaudeObj === st) return false;
+      karte.__pebsClaudeObj = st;
+      const a = (st && st.attributes) || {};
+      const stand = JSON.stringify([a.claude_schluessel || null, a.claude_reiter || null]);
+      const erst = karte.__pebsClaudeStand === undefined;
+      if (karte.__pebsClaudeStand === stand) return false;
+      karte.__pebsClaudeStand = stand;
+      return !erst;
     }
 
     static zeitText(iso) {
@@ -2649,7 +2721,12 @@
   PebsWeitergeben.fragenCache = new Map(); // Herkunft → { zeit, liste, darf, sofort, naechster, laedt, karten, uhr }
   PebsWeitergeben.hinweise = new Map(); // Schlüssel → Hinweis nach dem Senden
   PebsWeitergeben.neuGezeigt = new Set(); // Antworten, die beim Zeigen neu waren (bleiben bis zum Neuladen markiert)
-  PebsWeitergeben.STIL = `.pebs-wg { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0 2px; }
+  PebsWeitergeben.CLAUDE_SENSOR = "sensor.pebs_assistent_in_arbeit"; // Zahlen der Fragen an Claude (Assistent ab 1.97.0)
+  PebsWeitergeben.STIL = `.pebs-claude-zahl { display:inline-flex; align-items:center; justify-content:center; gap:2px; box-sizing:border-box;
+      min-width:20px; height:20px; padding:0 6px 0 4px; margin-inline-start:6px; border-radius:10px; font-size:12px; font-weight:600; line-height:1;
+      letter-spacing:0; vertical-align:middle; flex:none; white-space:nowrap; background:var(--accent-color, #ff9800); color:var(--text-accent-color, #fff); }
+    .pebs-claude-zahl ha-icon { --mdc-icon-size:13px; width:13px; height:13px; display:inline-flex; flex:none; margin:0; color:inherit; }
+    .pebs-wg { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0 2px; }
     .pebs-wg .pebs-wg-knopf.pebs-wg-knopf { all:unset; box-sizing:border-box; display:inline-flex; align-items:center; gap:5px; min-height:30px;
       padding:4px 12px; margin:0; border-radius:16px; border:1px solid var(--divider-color, #ddd); font:inherit; font-size:.85rem; line-height:1.2;
       white-space:nowrap; color:var(--primary-color, #03a9f4); background:transparent; cursor:pointer; -webkit-user-select:none; user-select:none; }
@@ -2966,9 +3043,19 @@
       return { columns: "full", rows: "auto", min_columns: 6 };
     }
 
+    // ab 1.8.0: Reiter für die Fragen an Claude (Baustein „Weitergeben“ schickt ihn mit) und die orange Zahl je Eintrag
+    pebsReiter() {
+      return this._tab;
+    }
+
+    _cz(...ids) {
+      return PebsWeitergeben.claudeZahl(this, PebsWeitergeben.claudeAnzahl(this, HERKUNFT, ...ids));
+    }
+
     set hass(h) {
       const erst = !this._hass;
       this._hass = h;
+      if (PebsWeitergeben.claudeNeu(this, h) && !erst && this._d) this._darstellen();
       const s = (id) => h.states[id];
       const schluessel = [
         s("sensor.pebs_google_play_abos_aktiv")?.last_updated,
@@ -3381,7 +3468,7 @@
     _hBereichHtml(key, titel, liste, icon) {
       if (!liste.length) return "";
       const auf = !!this._hBereich?.has(key);
-      const oben = `<button class="aufklapp bereich" data-aktion="hbereich|${key}" data-anker="h-bereich:${key}" aria-expanded="${auf}"><ha-icon icon="${icon}"></ha-icon><span class="ek-text">${titel} <span class="g-zahl grau">${liste.length}</span></span><span class="ek-schalter">${auf ? "zuklappen" : "aufklappen"}<ha-icon icon="mdi:chevron-${auf ? "up" : "down"}"></ha-icon></span></button>`;
+      const oben = `<button class="aufklapp bereich" data-aktion="hbereich|${key}" data-anker="h-bereich:${key}" aria-expanded="${auf}"><ha-icon icon="${icon}"></ha-icon><span class="ek-text">${titel} <span class="g-zahl grau">${liste.length}</span>${this._cz(liste.map((h) => `hinweis:${h.id}`))}</span><span class="ek-schalter">${auf ? "zuklappen" : "aufklappen"}<ha-icon icon="mdi:chevron-${auf ? "up" : "down"}"></ha-icon></span></button>`;
       if (!auf) return oben;
       return `${oben}${liste.map((h) => this._hinweisHtml(h)).join("")}<button class="aufklapp fuss-knopf" data-aktion="hbereich|${key}"><span>„${titel}“ zuklappen</span><ha-icon icon="mdi:chevron-up"></ha-icon></button>`;
     }
@@ -3451,7 +3538,9 @@
       const kz = d.kennzahlen || {};
       const ab = d.abruf || {};
       const offen = (d.hinweise || []).filter((h) => h.offen).length;
-      const tabs = TABS.map(([id, name, icon]) => `<button data-tab="${id}" class="${this._tab === id ? "an" : ""}"><ha-icon icon="${icon}"></ha-icon>${name}${id === "hinweise" && offen ? ` <span class="zahl">${offen}</span>` : ""}</button>`).join("");
+      // ab 1.8.0: Fragen an Claude am Reiter, an dem gefragt wurde (ältere ohne Reiter beim ersten Reiter)
+      const cz = PebsWeitergeben.claudeJeReiter(this, HERKUNFT, TABS.map((t) => t[0]));
+      const tabs = TABS.map(([id, name, icon]) => `<button data-tab="${id}" class="${this._tab === id ? "an" : ""}"><ha-icon icon="${icon}"></ha-icon>${name}${id === "hinweise" && offen ? ` <span class="zahl">${offen}</span>` : ""}${PebsWeitergeben.claudeZahl(this, cz[id])}</button>`).join("");
       let inhalt = "";
       try {
         inhalt = this[`_tab_${this._tab}`]();
@@ -3582,7 +3671,7 @@
       const zeile2 = a.status === "probe" ? `Probeabo bis ${datum(a.probe_ende)}` : a.status === "aktiv" ? (a.naechste ? `nächste Zahlung ${datum(a.naechste)}` : "läuft") : a.status === "gekuendigt" ? `gekündigt – läuft bis ${datum(a.ende)}` : a.status === "unklar" ? `keine Zahlung seit ${datum(a.letzte)}` : a.ende ? `${a.status_text === "ersetzt" ? "ersetzt am" : "beendet am"} ${datum(a.ende)}` : "beendet";
       const preis = ok(a.preis) ? `${eur(a.preis)}${ZYKLUS_KURZ[a.zyklus] || (a.zyklus ? ` / ${a.zyklus}` : "")}` : "–";
       return `<div class="zeile klickbar" data-abo="${esc(a.id)}" data-aktion="umschalten|${esc(id)}">
-        <div><div class="n"><ha-icon class="symbol" icon="${aboSymbol(a)}"></ha-icon>${esc(a.name)} <span class="marke ${STATUS_FARBE[a.status] || ""}">${esc(a.status_text)}</span>${a.eigen ? ` <span class="marke grau" title="Status selbst festgelegt">eigen</span>` : ""}</div>
+        <div><div class="n"><ha-icon class="symbol" icon="${aboSymbol(a)}"></ha-icon>${esc(a.name)}${this._cz(`abo:${a.id}`)} <span class="marke ${STATUS_FARBE[a.status] || ""}">${esc(a.status_text)}</span>${a.eigen ? ` <span class="marke grau" title="Status selbst festgelegt">eigen</span>` : ""}</div>
           <div class="u">${esc(zeile2)}${a.preis_neu ? ` · neuer Preis ab ${datumK(a.preis_ab)}: ${eur(a.preis_neu)}` : ""}${a.kaeufer ? ` · ${esc(a.kaeufer)}` : ""}</div></div>
         <div><div class="b">${preis}</div><div class="bu">${ok(a.preis_monat) && a.zyklus !== "Monat" ? `${eur(a.preis_monat)} im Monat` : a.zahlungen ? `${a.zahlungen}× · ${eur(a.summe, 0)}` : ""}</div></div>
         ${auf ? this._aboDetails(a) : ""}
@@ -3668,7 +3757,7 @@
         k.erstattung ? `<span class="marke ${k.erstattung.status === "erstattet" ? "gruen" : k.erstattung.status === "abgelehnt" ? "rot" : "grau"}">${esc(ERSTATTUNG[k.erstattung.status] || "Erstattung")}</span>` : "",
       ].join("");
       return `<div class="zeile klickbar" data-aktion="umschalten|${esc(id)}">
-        <div><div class="n"><ha-icon class="symbol" icon="${kaufSymbol(k)}"></ha-icon>${esc(k.produkt)}${marken}</div><div class="u">${datum(k.datum)} · ${esc(k.art_text || k.art)}${k.zahlung ? ` · ${esc(k.zahlung)}` : ""}</div></div>
+        <div><div class="n"><ha-icon class="symbol" icon="${kaufSymbol(k)}"></ha-icon>${esc(k.produkt)}${marken}${this._cz(`kauf:${k.id}`)}</div><div class="u">${datum(k.datum)} · ${esc(k.art_text || k.art)}${k.zahlung ? ` · ${esc(k.zahlung)}` : ""}</div></div>
         <div><div class="b ${ein ? "plus" : ""}">${ein ? "+" : "−"}${eur(Math.abs(preisVon(k)))}</div><div class="bu">${ok(k.guthaben) && k.guthaben > 0 ? (k.betrag > 0 ? `davon ${eur(k.guthaben)} Guthaben` : "mit Play-Guthaben") : ""}</div></div>
         ${auf ? this._kaufDetails(k) : ""}
       </div>`;
@@ -3719,7 +3808,7 @@
         marke ? `<span class="chip ${st === "erledigt" ? "gut" : ""}"${s.notiz ? ` title="${esc(s.notiz)}"` : ""}>${esc(marke)}</span>` : "",
         `<select class="st-wahl st-${esc(st)}" data-hinweis="${esc(h.id)}" data-vorher="${esc(st)}" data-spaeter="${esc(s.spaeter || "")}" title="Zustand ändern" aria-label="Zustand von „${esc(h.titel)}“">${statusWahl(st, s.spaeter)}</select>`,
       ].join("")}</div>`;
-      return `<div class="hinweis ${h.schwere} ${zu ? "zu" : ""} ${ohneTun ? "ohne-tun" : ""} ${st === "spaeter" ? "zurueck" : ""}"><div class="ht">${haken}<span class="htt">${esc(h.titel)}</span></div>
+      return `<div class="hinweis ${h.schwere} ${zu ? "zu" : ""} ${ohneTun ? "ohne-tun" : ""} ${st === "spaeter" ? "zurueck" : ""}"><div class="ht">${haken}<span class="htt">${esc(h.titel)}${this._cz(`hinweis:${h.id}`)}</span></div>
         <div class="hx">${esc(h.text)}</div>
         ${chips}
         ${this._hSpaeter?.id === h.id ? this._hSpaeterHtml(h.id) : ""}
@@ -3843,6 +3932,7 @@
           "<b>Abhaken wie „Zu tun“ (neu in 1.6):</b> Vor jedem Hinweis steht ein Kreis – antippen hakt ihn als erledigt ab, noch einmal antippen öffnet ihn wieder. Darunter die Auswahl wie im peBs Assistenten: <i>offen</i>, <i>zu prüfen</i>, <i>zu klären</i>, <i>wartet auf Antwort</i> und <i>später …</i> (morgen, in 3 Tagen, 1 Woche, 2 Wochen, 1 Monat oder ein eigener Tag), zum Abschließen <i>erledigt</i>, <i>nichts zu tun</i>, <i>nein – mache ich nicht</i> und <i>ignoriert</i>. Nach jeder Änderung steht oben <b>Rückgängig</b>. Zurückgestellte stehen zugeklappt unter „Zurückgestellt“ und kommen am gewählten Tag mit „wieder da“ zurück, Abgeschlossenes zugeklappt unter „Erledigt“. Nur offene Hinweise zählen (auch „zu prüfen“, „zu klären“, „wartet auf Antwort“). Frühere Antworten gelten weiter. Darunter Kopieren, Teilen, Als Aufgabe (mit Frist) und Claude fragen.",
         ],
         abruf: [
+          "<b>Fragen an Claude als orange Zahl (neu in 1.8):</b> Hast du über „Claude fragen“ etwas gefragt, steht eine orange Zahl mit Sprechblase am Abo, Kauf oder Hinweis, an den Bereichen der Hinweise und am Reiter, an dem du gefragt hast – genauso links im Menü und oben am Tab. Sie zählt vom Absenden, bis du die Antwort gesehen hast. Grau ist sie, wenn „Fragen an Claude“ im Balken über der Karte nicht mitzählt.",
           "<b>Zuletzt aktualisiert (neu in 1.5):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.",
           "„Jetzt abrufen“ liest nur neue Mails, „Alle Mails neu lesen“ alles noch einmal (dauert ein paar Minuten und läuft notfalls im Hintergrund weiter – die Karte zeigt das Ergebnis, sobald es fertig ist); solange dreht sich das ⟳ am Knopf, danach steht dort kurz ✓ oder rot der Grund.",
           "„Nicht erkannte Mails“: Mails von Google Play zu Käufen oder Abos, deren Aufbau (noch) unbekannt ist – Betreff und Datum, damit sich die Erkennung erweitern lässt. Mails ohne Bezug zu Käufen (Play Points, Einstellungen, Nutzungsbedingungen) zählen nicht.",
