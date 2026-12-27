@@ -87,7 +87,14 @@ Gelesen wird nur über den peBs Assistenten, nur Mails von Google Play und PayPa
 Gespeichert werden daraus nur die Angaben zum Kauf bzw. Abo (ohne Mailadressen und Kontonummern) und welche Mails
 schon gelesen sind – lokal in Home Assistant. Diagnose-Daten enthalten nur Anzahlen.
 
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE).
+
 ## Haftungsausschluss
 
-Die Erkennung arbeitet mit dem Aufbau der Mails und kann sich irren – maßgeblich sind die Angaben bei Google Play
-(Bestellverlauf, Abos) und im Google-Zahlungscenter.
+Privates Hobbyprojekt – kostenlos und ohne Gewähr. Die Nutzung erfolgt auf eigene Gefahr; prüfe Ergebnisse und
+Einstellungen selbst, bevor du dich darauf verlässt. Die Erkennung arbeitet mit dem Aufbau der Mails und kann sich irren – maßgeblich sind die
+Angaben bei Google Play (Bestellverlauf, Abos) und im Google-Zahlungscenter.
+
+*Private hobby project, provided free of charge and without any warranty – use at your own risk.*
