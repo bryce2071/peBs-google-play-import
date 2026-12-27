@@ -17,10 +17,16 @@ Probeabos und einer Karte zum Nachsehen.
   Dazu PayPal-Belege zu Zahlungen an Google – so erscheinen auch Abos, die Google direkt abrechnet (z. B. YouTube
   Premium im Browser). Mails ohne Bezug zu Käufen (Play Points, Einstellungen, Nutzungsbedingungen) zählen nicht;
   unbekannte Mails zu Käufen oder Abos zeigt die Karte mit Betreff und Datum.
+- **Auch ältere Mails und Guthaben-Käufe (ab 1.1.0):** Belege bis 2012 zurück (auch Google Play Musik und die alten
+  Bestellnummern von Google Wallet), Stornierungen als Erstattung und Käufe, die ganz mit Play-Guthaben bezahlt
+  wurden (mit ihrem Preis, aber ohne Abbuchung vom Konto). Kostenlose „Käufe“ (0,00 €) zählen nicht.
+- **Übersteht Neustarts:** Das Gelesene wird nach jeder Runde gespeichert; startet Home Assistant während eines
+  Abrufs neu, geht es dort weiter. Beim Beenden von Home Assistant wird ein laufender Abruf abgebrochen.
 - **Abos:** Ein Abo erkennt sie an der Bestellnummer, die jede Verlängerung weiterführt. Daraus: Status (Probeabo,
   läuft, gekündigt – läuft noch, beendet, „keine Zahlung mehr“), Preis und Rhythmus, nächste Zahlung, Kosten im
   Monat (Jahresabos anteilig), angekündigte Preisänderung, Zahlungen und Summe, Zahlungsart und der ganze Verlauf.
-  Wechselt ein Abo auf eine andere Stufe (neue Bestellnummer), gilt das alte als „ersetzt“. Den Status kann man je
+  Wechselt ein Abo auf eine andere Stufe (neue Bestellnummer), gilt das alte als „ersetzt“. Kam eine fällige Zahlung
+  nicht, heißt es zuerst „keine Zahlung mehr“, nach 90 Tagen „beendet – keine Zahlung mehr“. Den Status kann man je
   Abo selbst festlegen und eine Notiz dazuschreiben.
 - **Hinweise:** Probeabo endet (ab 14 Tage vorher), Jahresabo verlängert sich (ab 30 Tage vorher), Preisänderung,
   keine Zahlung mehr, Kauf eines Familienmitglieds, Stand einer Erstattung – mit „Erledigt“, „Später“, „Ignorieren“.

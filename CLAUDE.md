@@ -17,6 +17,34 @@
 - Die Integration liest nur – über `pebs_assistent.postfach_lesen` – und speichert keine Zugangsdaten, Mailadressen oder Kontonummern.
 - Diagnose nur mit Anzahlen (keine Apps, Beträge, Betreffzeilen).
 
+## Funktionen im Überblick (Grundstock bis 1.1.0, spätere Funktionen in den Abschnitten unten)
+
+- Liest über den peBs Assistenten (sein Postfach, nur lesend) alle Mails von Google Play und die PayPal-Belege zu
+  Zahlungen an Google – alle `intervall_stunden` (Standard 3, Optionen 1–48) ab `mails_ab` (Standard 2012-01-01),
+  dazu „Jetzt abrufen“ und „Alle Mails neu lesen“ (Knöpfe und Dienst `aktualisieren`). Jede Mail wird einmal gelesen;
+  täglich um 00:07 wird neu ausgewertet (Tage bis zum Ende eines Probeabos usw.).
+- Erkennt Belege (Kauf, In-App-Kauf, Abo, Verlängerung, erste Zahlung nach dem Probeabo, Abo-Änderung, Kauf eines
+  Familienmitglieds, nur mit Play-Guthaben bezahlt), Anmeldung zum Probeabo, Erinnerungen, Kündigungen (auch
+  englisch), „wieder abonniert“, Abo-Wechsel, Preisänderungen, Erstattungen und Stornierungen – bis 2012 zurück.
+- Abos mit Status (Probeabo, läuft, gekündigt – läuft noch, beendet, ersetzt, „keine Zahlung mehr“ bzw. nach 90 Tagen
+  „beendet – keine Zahlung mehr“), Preis und Rhythmus, nächster Zahlung, Kosten im Monat (Jahresabos anteilig),
+  angekündigter Preisänderung, Verlauf; eigener Status und Notiz je Abo (Dienst `abo`).
+- Hinweise: Probeabo endet (ab 14 Tage vorher, die letzten 3 Tage „hoch“), Jahresabo verlängert sich (ab 30 Tage),
+  Preisänderung, keine Zahlung mehr, Kauf eines Familienmitglieds (30 Tage), Erstattung – Antworten über den Dienst
+  `antwort` (erledigt, ignorieren, später = 7 Tage, wieder).
+- Entitäten: `sensor.pebs_google_play_abos_aktiv`, `_abokosten_monat`, `_abokosten_jahr`, `_ausgaben_jahr`,
+  `_naechste_abbuchung`, `_probeabos`, `_hinweise`, `_letzter_abruf`; Kalender `calendar.pebs_google_play_abos`;
+  Knöpfe `button.pebs_google_play_abrufen` und `button.pebs_google_play_neu_lesen`.
+- Karte `custom:pebs-google-play-karte` (Optionen `titel`, `tab`): Tabs Übersicht (Kacheln, wichtige Hinweise, nächste
+  Termine, Ausgaben je Monat, „Wofür am meisten“ – Tipp filtert „Käufe“), Abos (laufend/gekündigt/beendet/alle, Suche,
+  aufgeklappt Verlauf, Links zum Verwalten bei Google Play/YouTube/Zahlungscenter, eigener Status und Notiz), Käufe
+  (Suche, Jahr, Art, „Nur …“-Filter, Bestellnummer und PayPal-Code zum Kopieren), Hinweise, Abruf & Hilfe (Stand,
+  nicht erkannte Mails, zuletzt gelesene Abo-Mails); „Wichtig zu wissen“ und je Tab „So funktioniert's“ zugeklappt.
+- Eingebaut im Dashboard „Finanzen“ (url_path `dashboard-finanzen`) als Tab „Google Play“ (Pfad `google-play`,
+  Ansicht `panel`, nach „Kontoauszüge“).
+- peBs Kontoauszüge (ab 1.19) liest das Postfach nicht mehr selbst, sondern übernimmt die Belege von hier (Dienst
+  `kaeufe`, Ereignis `pebs_google_play_neue_belege`); `google.py` ist in beiden Repos dieselbe Datei.
+
 ## Aufbau
 
 - Reine Logik ohne Home Assistant (testbar mit `python -m pytest tests`): `google.py` (Belege von Google Play und PayPal lesen, zusammenführen – **gleiche Datei wie in peBs Kontoauszüge**, dort beim nächsten Release mitziehen; Änderungen am Lesen: `google.LESER_VERSION` erhöhen), `nachrichten.py` (Mitteilungen ohne Zahlung: Kündigung, Erinnerungen, „wieder abonniert“, Abo-Wechsel, Preisänderung, Erstattung; `ohne_bedeutung`; Änderungen: `const.NACHRICHTEN_VERSION` erhöhen), `lesen.py` (eine Mail → Beleg, Ereignis, Info oder unbekannt; `leser_version()`; erkennt eine Änderung nur bisher unbekannte Mails – z. B. eine neue Mailart –, reicht `const.ERKENNUNG_VERSION` erhöhen: dann werden nur die unbekannten noch einmal gelesen, nicht alle), `abos.py` (Abos sammeln und bewerten), `auswertung.py` (Käufe, Ausgaben, Hinweise, Termine, Kennzahlen; `berechnen`), `hilfen.py`.
