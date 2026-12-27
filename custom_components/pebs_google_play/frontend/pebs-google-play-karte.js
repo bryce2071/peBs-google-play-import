@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.8.0";
+  const VERSION = "1.8.1";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -3892,6 +3892,7 @@
 
     _hilfeAllgemein() {
       return this._hilfe("allgemein", "Wichtig zu wissen", [
+        "<b>Nach einem Neustart (neu in 1.8.1):</b> Neu geholt wird erst, wenn Home Assistant fertig gestartet ist – ein paar Minuten danach ist alles aktuell. So hält das Einlesen den Start nicht auf.",
         "<b>Hinweise abhaken wie „Zu tun“ (neu in 1.6):</b> Hinweise hakst du ab wie Aufgaben im peBs Assistenten: Kreis vor dem Titel oder Auswahl darunter – offen, zu prüfen, zu klären, wartet auf Antwort, später … (bis zu einem Tag), erledigt, nichts zu tun, nein – mache ich nicht, ignoriert – mit „Rückgängig“. Zurückgestellte und erledigte stehen zugeklappt unter den offenen. Genauer im Tab „Hinweise“ unter „So funktioniert's“.",
         "<b>Dazu in anderen Integrationen (neu in 1.4):</b> Unter jedem Hinweis und in jedem aufgeklappten Abo steht zugeklappt „Dazu in anderen Integrationen: …“, wenn die Zentrale im peBs Assistenten (ab 1.69) etwas dazu findet – über die Bestellnummer: die Abbuchungen und Hinweise in peBs Kontoauszüge (ab 1.36), Claude-Fragen und Aufgaben. Antippen zeigt alles, „Öffnen“ springt hin. „Erledigt“ oder „Ignorieren“ hier gilt über die Zentrale auch dort, wo dieselbe Sache steht – etwa die Preiserhöhung eines Abos und „Teurer: …“ in peBs Kontoauszüge, oder „keine Zahlung mehr“ und „Abbuchung ausgeblieben“; umgekehrt steht hier dann „erledigt in …“. „Wieder zeigen“ öffnet es überall wieder.",
         "<b>Woher die Daten kommen:</b> Google Play schickt zu jedem Kauf, jeder Verlängerung und jedem Probeabo eine Mail – dazu Kündigungen, Erinnerungen („Testzeitraum endet“, „wird verlängert“, „Vorteile enden bald“), Preisänderungen und Antworten auf Erstattungsanträge. Diese Integration liest sie über den peBs Assistenten (dessen E-Mail-Postfach) – nur lesend und nur Mails von Google Play sowie PayPal-Belege zu Zahlungen an Google. Eine Schnittstelle, über die Google die Käufe direkt herausgibt, gibt es nicht.",

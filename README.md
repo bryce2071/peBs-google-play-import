@@ -4,6 +4,9 @@ Alle **Käufe und Abos aus Google Play** automatisch in Home Assistant – aus d
 Play per Mail schickt. Mit Status jedes Abos, nächster Abbuchung, Kosten im Monat, Hinweisen vor dem Ende eines
 Probeabos und einer Karte zum Nachsehen.
 
+> **Start von Home Assistant (ab 1.8.1):** Neu geholt wird erst, wenn Home Assistant fertig gestartet ist – so hält das
+> Einlesen den Start nicht auf. Ein paar Minuten danach ist alles aktuell.
+
 ## Was die Integration macht
 
 - **Immer aktuell:** Alle paar Stunden (Standard 3, einstellbar) und auf Knopfdruck holt sie neue Mails von Google
