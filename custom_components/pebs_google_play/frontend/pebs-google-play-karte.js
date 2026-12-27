@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.4.2";
+  const VERSION = "1.5.0";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -1214,6 +1214,16 @@
       .pebs-ak-laeuft::after, .pebs-ak-laeuft.pebs-ak-rund, .pebs-ak-ok .pebs-ak-ikon, .pebs-ak-fehler { animation:none; }
     }
   `;
+
+  // ------------------------------------------------------------------ Zeile „Zuletzt aktualisiert“ (gleich in allen peBs-Karten)
+  // Steht neben jedem Aktualisieren-Knopf: immer mit Datum und Uhrzeit, z. B. „Zuletzt aktualisiert: 27.12.2026, 17:13 Uhr“.
+  // zeit: ISO-Text, Millisekunden oder leer (dann „noch nie“). Reiner Text ohne HTML.
+  const pebsStand = (zeit) => {
+    const d = new Date(typeof zeit === "string" ? zeit.trim().replace(/^(\d{4}-\d{2}-\d{2}) (?=\d)/, "$1T") : zeit || NaN);
+    if (Number.isNaN(d.getTime())) return "Zuletzt aktualisiert: noch nie";
+    const z = (n) => String(n).padStart(2, "0");
+    return `Zuletzt aktualisiert: ${z(d.getDate())}.${z(d.getMonth() + 1)}.${d.getFullYear()}, ${z(d.getHours())}:${z(d.getMinutes())} Uhr`;
+  };
   // ------------------------------------------------------------------ Ende „Animierter Aktualisieren-Knopf“
 
   // ------------------------------------------------------------------ ✕ zum Leeren (gleich in allen peBs-Karten)
@@ -3556,6 +3566,7 @@
       return `
         ${a.verfuegbar ? "" : `<div class="box fehler">Der peBs Assistent mit E-Mail-Postfach ist nicht eingerichtet – nur über ihn kommen neue Mails. Es gelten die bisher gelesenen.</div>`}
         ${a.fehler ? `<div class="box fehler">Letzter Abruf fehlgeschlagen: ${esc(a.fehler)}</div>` : ""}
+        <div class="klein">${pebsStand(a.zeit)}</div>
         <div class="knoepfe"><button class="k haupt" data-aktion="holen" data-pebs-ak data-pebs-ak-text="Wird geholt …|Geholt|Nicht geholt" ${a.verfuegbar ? "" : "disabled"}><ha-icon icon="mdi:refresh"></ha-icon> Jetzt abrufen</button><button data-aktion="holen|neu" data-pebs-ak data-pebs-ak-text="Wird gelesen …|Gelesen|Nicht gelesen" ${a.verfuegbar ? "" : "disabled"}><ha-icon icon="mdi:refresh"></ha-icon> Alle Mails neu lesen</button></div>
         <h3><ha-icon icon="mdi:information-outline"></ha-icon>Stand</h3>
         <table>
@@ -3630,6 +3641,7 @@
           "Je Hinweis: „Erledigt“, „Später“ (7 Tage) oder „Ignorieren“; „Wieder zeigen“ holt ihn zurück. Darunter Kopieren, Teilen, Als Aufgabe (mit Frist) und Claude fragen.",
         ],
         abruf: [
+          "<b>Zuletzt aktualisiert (neu in 1.5):</b> Beim ⟳ steht immer mit Datum und Uhrzeit, wann die Daten zuletzt geholt wurden. Drückst du darauf, dreht es sich, bis es fertig ist – danach steht dort die neue Zeit.",
           "„Jetzt abrufen“ liest nur neue Mails, „Alle Mails neu lesen“ alles noch einmal (dauert ein paar Minuten und läuft notfalls im Hintergrund weiter – die Karte zeigt das Ergebnis, sobald es fertig ist); solange dreht sich das ⟳ am Knopf, danach steht dort kurz ✓ oder rot der Grund.",
           "„Nicht erkannte Mails“: Mails von Google Play zu Käufen oder Abos, deren Aufbau (noch) unbekannt ist – Betreff und Datum, damit sich die Erkennung erweitern lässt. Mails ohne Bezug zu Käufen (Play Points, Einstellungen, Nutzungsbedingungen) zählen nicht.",
           "Wie oft geholt wird und ab welchem Datum Mails gelesen werden, stellst du in den Einstellungen der Integration ein (Geräte &amp; Dienste → peBs Google Play → Konfigurieren).",
