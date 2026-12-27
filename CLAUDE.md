@@ -61,3 +61,8 @@
   `PebsVerbund` (gleich in allen peBs-Karten, nach „Weitergeben“) unter jedem Hinweis und im aufgeklappten Abo,
   Marke „erledigt in …“, Sprung `?pebs_abo=<id>` / `?pebs_kauf=<id>` (`_sprungLesen`, wartet auf die Daten).
   Test: `tests/test_verbund.py`.
+
+## Weitere zeigen: Ansicht bleibt stehen (ab 1.4.2)
+
+- Jeder Knopf, der Zeilen nachlädt („Weitere zeigen“, „Alle … zeigen“), bekommt das Attribut `data-pebs-weiter` (bei
+  Umschaltern nur zugeklappt). `PebsPosition` hält dann fest, was über dem Knopf steht; die neuen Zeilen wachsen nach unten.
