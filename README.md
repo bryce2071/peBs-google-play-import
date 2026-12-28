@@ -10,7 +10,7 @@ Probeabos und einer Karte zum Nachsehen.
 ## Was die Integration macht
 
 - **Immer aktuell:** Alle paar Stunden (Standard 3, einstellbar) und auf Knopfdruck holt sie neue Mails von Google
-  Play aus dem Postfach – über den [peBs Assistenten](https://github.com/bryce2071/peBs-Assistent) und sein
+  Play aus dem Postfach – über den [peBs Assistenten](https://github.com/bryce2071/peBs-ha-assistent) und sein
   E-Mail-Postfach, nur lesend. Beim ersten Mal liest sie alles ab dem eingestellten Datum (Standard 2012). Jede Mail
   wird nur einmal gelesen.
 - **Was sie versteht:** Belege (Kauf, In-App-Kauf, Abo abgeschlossen, Verlängerung, erste Zahlung nach dem
@@ -37,7 +37,7 @@ Probeabos und einer Karte zum Nachsehen.
 - **Kalender** „peBs Google Play Abos“ mit den erwarteten Abbuchungen, dem Ende von Probeabos und gekündigten Abos
   und Preisänderungen. Eine angekündigte Preisänderung ist keine eigene Abbuchung: Sie steht bei der ersten Abbuchung
   zum neuen Preis („neuer Preis, bisher …“); nur wenn im Zeitraum keine mehr kommt, als eigener Termin ohne Betrag.
-- **Für andere Integrationen:** [peBs Kontoauszüge](https://github.com/bryce2071/peBs-kontoauszuege) holt die Belege
+- **Für andere Integrationen:** [peBs Kontoauszüge](https://github.com/bryce2071/peBs-ha-kontoauszuege) holt die Belege
   von hier (Dienst `kaeufe`) und zeigt an jeder Abbuchung von Google, was gekauft wurde.
 
 ## Karte
