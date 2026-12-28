@@ -2,6 +2,8 @@
 
 ## Versionsnummern und Releases
 
+- Umbenannt am 28.12.2026: Das Repo hieß bis dahin `peBs-google-play-import`. GitHub leitet alte Adressen weiter; der Marketplace
+  behält in Home Assistant Ordner, Domain und Karten-Adresse unverändert – dort heißt also nichts neu.
 - Jede Änderung an `custom_components/` bekommt eine neue Versionsnummer `x.y.z`: Fehlerbehebung → z, neue Funktion → y, große Umstellung → x.
 - Die Nummer steht an diesen Stellen und muss überall gleich sein (der Test `tests/test_paket.py` prüft das):
   - `custom_components/pebs_google_play/manifest.json` („version“)

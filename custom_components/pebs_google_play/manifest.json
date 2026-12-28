@@ -5,11 +5,11 @@
   "codeowners": ["@bryce2071"],
   "config_flow": true,
   "dependencies": ["frontend", "http"],
-  "documentation": "https://github.com/bryce2071/peBs-google-play-import",
+  "documentation": "https://github.com/bryce2071/peBs-ha-google-play-importer",
   "integration_type": "service",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/bryce2071/peBs-google-play-import/issues",
+  "issue_tracker": "https://github.com/bryce2071/peBs-ha-google-play-importer/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "1.8.2"
+  "version": "1.8.3"
 }

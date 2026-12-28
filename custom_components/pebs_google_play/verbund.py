@@ -1,6 +1,6 @@
 """peBs-Verbund (ab 1.4.0): Hinweise, Abos und Käufe für die Zentrale im peBs Assistenten (ab 1.69.0) – ohne HA.
 
-Beschreibung des Verbunds: ``docs/verbund.md`` im Repo peBs-Assistent. Die Zentrale holt die Hinweise über
+Beschreibung des Verbunds: ``docs/verbund.md`` im Repo peBs-ha-assistent. Die Zentrale holt die Hinweise über
 ``verbund_eintraege``, meldet Antworten aus anderen Integrationen über ``verbund_status`` und sucht über
 ``verbund_suchen`` Abos und Käufe zu Bezügen anderer Integrationen.
 

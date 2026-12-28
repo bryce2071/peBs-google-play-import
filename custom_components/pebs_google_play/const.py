@@ -8,8 +8,8 @@ from . import google
 
 DOMAIN = "pebs_google_play"
 NAME = "peBs Google Play"
-VERSION = "1.8.2"
-REPO = "https://github.com/bryce2071/peBs-google-play-import"
+VERSION = "1.8.3"
+REPO = "https://github.com/bryce2071/peBs-ha-google-play-importer"
 
 SPEICHER_VERSION = 1
 # Lesen der übrigen Mails (nachrichten.py): erhöhen, wenn gespeicherte Ereignisse falsch wären – dann wird zusammen mit

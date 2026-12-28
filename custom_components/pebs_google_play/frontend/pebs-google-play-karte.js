@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.8.2";
+  const VERSION = "1.8.3";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -2788,7 +2788,7 @@
   // Domain der Integration, id = Kennung des Eintrags dort, schluessel = Schlüssel aus „Weitergeben“
   // (PebsWeitergeben.schluessel, daran hängen Claude-Fragen und Aufgaben), bezuege = Liste „art:wert“ (buchung:…,
   // vertrag:…, bestellnr:…, vertragsnr:…, paperless:…, mail:…; Beschreibung in docs/verbund.md im Repo
-  // peBs-Assistent). Die Kurzzeilen aller gezeigten Einträge holt der Baustein gesammelt mit einem Aufruf kurz nach
+  // peBs-ha-assistent). Die Kurzzeilen aller gezeigten Einträge holt der Baustein gesammelt mit einem Aufruf kurz nach
   // dem Zeichnen (gemerkt PebsVerbund.MERKEN_MS), das Aufgeklappte beim Antippen. Er zeichnet nur seine eigene Zeile
   // neu – die Karte muss dafür nichts tun. Klicks fängt er an this.shadowRoot ab (Erfassungsphase).
   class PebsVerbund {
@@ -3951,7 +3951,7 @@
   customElements.define(TAG, GooglePlayKarte);
   window.customCards = window.customCards || [];
   if (!window.customCards.some((c) => c.type === TAG)) {
-    window.customCards.push({ type: TAG, name: "peBs Google Play", description: "Alle Käufe und Abos aus Google Play – automatisch aus dem Postfach", preview: false, documentationURL: "https://github.com/bryce2071/peBs-google-play-import" });
+    window.customCards.push({ type: TAG, name: "peBs Google Play", description: "Alle Käufe und Abos aus Google Play – automatisch aus dem Postfach", preview: false, documentationURL: "https://github.com/bryce2071/peBs-ha-google-play-importer" });
   }
   console.info(`%c PEBS-GOOGLE-PLAY %c ${VERSION} `, "background:#34a853;color:#fff;font-weight:700", "background:#ddd;color:#000");
 })();
