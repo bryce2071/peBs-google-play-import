@@ -8,7 +8,7 @@ from . import google
 
 DOMAIN = "pebs_google_play"
 NAME = "peBs Google Play"
-VERSION = "1.9.1"
+VERSION = "1.10.0"
 REPO = "https://github.com/bryce2071/peBs-ha-google-play-importer"
 
 SPEICHER_VERSION = 1
@@ -52,6 +52,8 @@ DIENST_ABO = "abo"
 # peBs-Verbund (ab 1.4.0): Zentrale im peBs Assistenten (ab 1.69.0, docs/verbund.md dort)
 DIENST_VERBUND_EINTRAEGE = "verbund_eintraege"  # Hinweise mit Stand, Thema, Bezügen und Link (nur Antwort)
 DIENST_VERBUND_STATUS = "verbund_status"  # Stand aus der Zentrale
+DIENST_ASSISTENT_OFFEN = "assistent_offen"  # ab 1.10.0: Hinweise für „Zu entscheiden“ im peBs Assistenten
+DIENST_ASSISTENT_ENTSCHEIDEN = "assistent_entscheiden"  # ab 1.10.0: Antwort von dort
 DIENST_EINTRAG_ERLEDIGT = "eintrag_erledigt"  # ab 1.7.0: Claude hakt einen Hinweis ab (ruft der Assistent auf)
 DIENST_VERBUND_SUCHEN = "verbund_suchen"  # Abos und Käufe zu Bestellnummern (nur Antwort)
 VERBUND_STATUS = ("offen", "erledigt", "ignoriert", "spaeter")

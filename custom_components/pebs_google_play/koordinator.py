@@ -17,6 +17,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
+from . import assistent as assi
 from . import auswertung, hinweise, verbund
 from .const import (
     ASSISTENT_DOMAIN,
@@ -265,6 +266,27 @@ class GooglePlay:
                 "anzahl": len(belege), "belege": belege}
 
     # ------------------------------------------------------------------ Eingaben
+
+    def assistent_offen(self, mit_verworfen: bool = False) -> dict[str, Any]:
+        """Für „Zu entscheiden“ im peBs Assistenten (ab 1.10.0): die Hinweise als Gruppe."""
+        return {"ok": True, "name": NAME,
+                "gruppen": assi.gruppen(self.ergebnis, dt_util.now().date().isoformat(), mit_verworfen)}
+
+    async def async_assistent_entscheiden(self, gruppe: str, eid: str, aktion: str,
+                                          werte: dict[str, Any] | None) -> dict[str, Any]:
+        """Antwort aus „Zu entscheiden“ (ab 1.10.0) – derselbe Weg wie die Karte (``async_antwort``)."""
+        if gruppe != assi.GRUPPE_HINWEISE:
+            return {"ok": False, "fehler": f"Unbekannter Bereich „{gruppe}“."}
+        if not any(h.get("id") == eid for h in (self.ergebnis or {}).get("hinweise") or []):
+            return {"ok": False, "fehler": "Diesen Hinweis gibt es nicht mehr."}
+        try:
+            a = assi.hinweis_antwort(aktion, werte)
+        except ValueError as err:
+            return {"ok": False, "fehler": str(err)}
+        r = await self.async_antwort(eid, a["antwort"], spaeter=a["spaeter"])
+        if not r.get("ok", True):
+            return {"ok": False, "fehler": r.get("fehler") or "Nicht gespeichert."}
+        return {"ok": True, "text": r.get("text") or "Gespeichert."}
 
     async def async_antwort(self, hinweis_id: str, antwort: str, verbund_von: dict[str, Any] | None = None,
                             spaeter: str | None = None) -> dict[str, Any]:

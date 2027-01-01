@@ -29,6 +29,8 @@ from .const import (
     DIENST_AKTUALISIEREN,
     DIENST_ANTWORT,
     DIENST_DATEN,
+    DIENST_ASSISTENT_ENTSCHEIDEN,
+    DIENST_ASSISTENT_OFFEN,
     DIENST_EINTRAG_ERLEDIGT,
     DIENST_KAEUFE,
     DIENST_VERBUND_EINTRAEGE,
@@ -107,6 +109,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         ab = call.data.get("ab")
         return _gp(hass).kaeufe_fuer_andere(ab.isoformat() if ab else None)
 
+    async def _assistent_offen(call: ServiceCall) -> ServiceResponse:
+        return _gp(hass).assistent_offen(bool(call.data.get("mit_verworfen")))
+
+    async def _assistent_entscheiden(call: ServiceCall) -> ServiceResponse:
+        d = call.data
+        return await _gp(hass).async_assistent_entscheiden(d["gruppe"], d["id"], d["aktion"], d.get("werte"))
+
     async def _antwort(call: ServiceCall) -> ServiceResponse:
         return await _gp(hass).async_antwort(call.data["hinweis_id"], call.data["antwort"],
                                              spaeter=call.data.get("spaeter"))
@@ -138,6 +147,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     anmelden(DIENST_KAEUFE, _kaeufe, SCHEMA_KAEUFE, SupportsResponse.ONLY)
     anmelden(DIENST_ANTWORT, _antwort, SCHEMA_ANTWORT, SupportsResponse.OPTIONAL)
     anmelden(DIENST_ABO, _abo, SCHEMA_ABO, SupportsResponse.OPTIONAL)
+    # ab 1.10.0: Hinweise stehen im peBs Assistenten unter „Zu entscheiden“
+    anmelden(DIENST_ASSISTENT_OFFEN, _assistent_offen,
+             vol.Schema({vol.Optional("mit_verworfen", default=False): cv.boolean}, extra=vol.REMOVE_EXTRA),
+             SupportsResponse.ONLY)
+    anmelden(DIENST_ASSISTENT_ENTSCHEIDEN, _assistent_entscheiden, vol.Schema({
+        vol.Required("gruppe"): vol.All(cv.string, vol.Length(max=40)),
+        vol.Required("id"): vol.All(cv.string, vol.Length(max=160)),
+        vol.Required("aktion"): vol.All(cv.string, vol.Length(max=40)),
+        vol.Optional("werte"): vol.Any(None, dict),
+        vol.Optional("trotzdem", default=False): cv.boolean,
+    }, extra=vol.REMOVE_EXTRA), SupportsResponse.OPTIONAL)
     anmelden(DIENST_VERBUND_EINTRAEGE, _verbund_eintraege, vol.Schema({}), SupportsResponse.ONLY)
     anmelden(DIENST_VERBUND_STATUS, _verbund_status, SCHEMA_VERBUND_STATUS, SupportsResponse.OPTIONAL)
     anmelden(DIENST_VERBUND_SUCHEN, _verbund_suchen, SCHEMA_VERBUND_SUCHEN, SupportsResponse.ONLY)

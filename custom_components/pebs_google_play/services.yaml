@@ -130,3 +130,30 @@ eintrag_erledigt:
     ziele:
       selector:
         object:
+
+assistent_offen:
+  fields:
+    mit_verworfen:
+      selector:
+        boolean:
+
+assistent_entscheiden:
+  fields:
+    gruppe:
+      required: true
+      selector:
+        text:
+    id:
+      required: true
+      selector:
+        text:
+    aktion:
+      required: true
+      selector:
+        text:
+    werte:
+      selector:
+        object:
+    trotzdem:
+      selector:
+        boolean:

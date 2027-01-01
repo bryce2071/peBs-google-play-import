@@ -255,3 +255,16 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
 - Aufklappbare Zeilen im grünen und blauen Bereich hinterlegt (`--pl-zeile` grau, `--pl-zeile-offen` hellgrün/hellblau, oben und „Zuklappen“ unten) und schmaler.
 - Im blauen Bereich keine Trennlinien (`section`, `hr`) und kein Leerraum vor den Überschriften-Balken.
 - Versionsnummer rechts in der Kopfzeile: Getter `pebsVersion` der Karte (oder `version` an `PebsLeiste.zeichnen`); eigene Versionszeilen in Erklärungen/Einstellungen entfernt.
+
+## Entscheiden im peBs Assistenten (ab 1.10.0)
+
+- Wunsch des Nutzers (31.12.2026/1.1.2027): Fragen und Entscheidungen stehen nur noch im Persönlichen Assistenten
+  (peBs Assistent ab 1.114.0, „Zu entscheiden“). Aus dieser Integration: die Hinweise. „Status selbst festlegen“ am
+  Abo ist eine Korrektur und bleibt in der Karte (vom Nutzer so bestätigt).
+- Logik: `assistent.py` (ohne Home Assistant, Test `tests/test_assistent.py`, Vorlage peBs Strom & Wasser 2.3.0) –
+  `gruppen()` baut die Gruppe `hinweise`, `hinweis_antwort()` übersetzt die Aktion. Dienste `assistent_offen` und
+  `assistent_entscheiden`; gespeichert wird über `async_antwort` wie aus der Karte (Verbund und Sensoren gleich).
+- Karte: `_imBerater()` → `_hinweisHtml` zeichnet nur noch Titel, Stand und „Im Berater entscheiden“
+  (`_a_berater`, Sprung mit `eintrag: <Kennung>` direkt zum Eintrag). Ohne Assistent bleibt die alte Bedienung.
+- Regel „jedes Thema nur einmal“ (1.1.2027): Was an zwei Stellen dasselbe meint, steht im Assistenten einmal.
+- In der Karte erklärt unter „Wichtig zu wissen“.

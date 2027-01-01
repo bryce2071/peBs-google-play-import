@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.9.1";
+  const VERSION = "1.10.0";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -4073,10 +4073,31 @@
     /* Ein Hinweis (ab 1.6.0 wie „Zu tun“ im peBs Assistenten): Kreis zum Abhaken vor dem Titel, darunter der Stand
        („wieder da“, „kommt … wieder“, „erledigt am …“, „… in … am …“ aus einer anderen peBs-Integration) und die
        Auswahl mit allen Zuständen – „später …“ fragt nach dem Tag. */
+    // ab 1.10.0: Hinweise werden im peBs Assistenten („Persönlicher Assistent“) unter „Zu entscheiden“ beantwortet –
+    // hier bleibt je Hinweis eine Zeile mit Sprung direkt zum Eintrag. Ohne Assistent (nicht eingerichtet oder älter
+    // als 1.114) bleibt die bisherige Bedienung mit Kreis und Auswahl.
+    _imBerater() {
+      const pa = window.pebsAssistent;
+      return !!(pa?.oeffnen && pa.da?.(this._hass) && this._hass?.services?.[DOMAIN]?.assistent_entscheiden);
+    }
+
+    async _a_berater(id) {
+      const ok = await window.pebsAssistent?.oeffnen?.(this._hass, { ansicht: "entscheiden", ziel: DOMAIN, gruppe: "hinweise", eintrag: id,
+        zurueck: location.pathname + location.search, zurueckText: "Zurück zu Google Play", herkunft: HERKUNFT });
+      if (!ok) this._meldung("Der peBs Assistent ist gerade nicht erreichbar.");
+    }
+
     _hinweisHtml(h) {
       const s = h.antwort || {};
       const st = s.status || "offen";
       const zu = !!s.zu;
+      if (this._imBerater()) { // ab 1.10.0: nur noch die Zeile – entschieden wird im Berater
+        const stand = st === "spaeter" ? `kommt ${tagText(s.spaeter)} wieder` : st !== "offen" ? STATUS_NAME[st] || st : "";
+        const offenB = !zu && st !== "spaeter";
+        return `<div class="hinweis im-berater ${h.schwere} ${zu ? "zu" : ""} ${st === "spaeter" ? "zurueck" : ""}"><div class="ht"><span class="htt">${esc(h.titel)}${this._cz(`hinweis:${h.id}`)}</span></div>
+        ${stand ? `<div class="chips h-chips"><span class="chip ${st === "erledigt" ? "gut" : ""}">${esc(stand)}</span></div>` : ""}
+        <div class="knoepfe"><button class="${offenB ? "haupt" : ""}" data-aktion="berater|${esc(h.id)}"><ha-icon icon="mdi:account-tie-voice-outline"></ha-icon>${offenB ? "Im Berater entscheiden" : "Im Berater ansehen"}</button>${h.abo ? `<button data-aktion="zuabo|${esc(h.abo)}">Abo ansehen</button>` : ""}</div></div>`;
+      }
       const ohneTun = zu ? STATUS_OHNE_TUN[st] || "" : "";
       const vb = h.verbund;  // ab 1.4.0: in einer anderen Integration erledigt
       const antwortText = st === "spaeter" ? `später – ab ${datum(s.spaeter)}` : st !== "offen" ? STATUS_NAME[st] || st : "";
@@ -4178,6 +4199,7 @@
 
     _hilfeAllgemein() {
       return this._hilfe("allgemein", "Wichtig zu wissen", [
+"<b>Entscheiden im Persönlichen Assistenten (neu in 1.10):</b> Hinweise (Probeabo endet, Abo verlängert sich, Preisänderung, keine Zahlung mehr) beantwortest du nicht mehr hier, sondern im peBs Assistenten unter „Zu tun“ › „Zu entscheiden“ („Google Play: Hinweise“). Hier steht je Hinweis nur noch eine Zeile mit <b>Im Berater entscheiden</b> – der Tipp springt direkt zu genau diesem Eintrag, dort stehen der ganze Text und die Antworten (Erledigt, Nichts zu tun, Anders beantworten … mit zu prüfen, zu klären, wartet auf Antwort, später, nein – mache ich nicht, ignoriert). Was du dort abhakst, verschwindet auch hier; „Zurück zu Google Play“ führt wieder hierher. „Status selbst festlegen“ am Abo bleibt hier – das ist eine Korrektur, keine Frage. Ohne den Assistenten (oder mit einer Fassung vor 1.114) bleibt alles wie bisher in dieser Karte.",
         "<b>Fragezeichen und Zahnrad (neu in 1.9):</b> Alle Erklärungen stehen jetzt hinter dem <b>Fragezeichen</b> rechts über der Karte – immer nur die zu dem, was gerade offen ist, und darunter „Allgemein“. Das <b>Zahnrad</b> daneben öffnet die Einstellungen; bei dieser Karte sind das die Schalter „Im Menü mitzählen“. Der Reiter „Abruf &amp; Hilfe“ heißt jetzt nur noch „Abruf“. Nur die beiden Zeichen öffnen. Der Bereich geht direkt darunter auf (Erklärungen grün, Einstellungen blau umrandet) und lässt sich oben und unten über die Zeile mit dem Pfeil schließen.",
         "<b>Auf- und Zuklappen (neu in 1.9):</b> Jede aufklappbare Zeile zeigt rechts einen Doppelpfeil und reagiert auf ganzer Breite. Ist sie offen, steht an ihrem Ende die Zeile „Zuklappen“; ein Tipp auf die offene Überschrift schließt sie ebenfalls. Neu in 1.9.1: Aufklappbare Zeilen sind hinterlegt (zugeklappt grau, offen hellgrün bzw. in den Einstellungen hellblau) und schmaler, in den Einstellungen gibt es keine Trennlinien und Leerräume mehr vor den Überschriften, und die Versionsnummer steht rechts in der Kopfzeile neben dem Pfeil.",
         "<b>Nach einem Neustart (neu in 1.8.1):</b> Neu geholt wird erst, wenn Home Assistant fertig gestartet ist – ein paar Minuten danach ist alles aktuell. So hält das Einlesen den Start nicht auf.",
