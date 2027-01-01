@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.13.0";
+  const VERSION = "1.14.0";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -61,6 +61,8 @@
   // ------------------------------------------------------------------ Hilfen
   const ok = (v) => typeof v === "number" && Number.isFinite(v);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  // Was du früher zur selben Sache geantwortet hast (lernen.py)
+  const wissenHtml = (x) => (x?.wissen?.satz ? `<p class="pebs-wissen"><ha-icon icon="mdi:school-outline"></ha-icon><span>${esc(x.wissen.satz)}</span></p>` : "");
   const nf = {};
   const zahlF = (v, d = 0) => {
     if (!ok(v)) return "–";
@@ -426,6 +428,8 @@
     .chip.spaeter { color:var(--primary-color); border-color:color-mix(in srgb, var(--primary-color) 50%, transparent); }
     .chip.wieder { background:var(--primary-color); color:var(--text-primary-color, #fff); border-color:var(--primary-color); font-weight:600; }
     button.link.klein-link { font-size:11px; }
+    .pebs-wissen { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0; padding: 5px 8px; border-radius: 8px; font-size: 13px; line-height: 1.4; background: color-mix(in srgb, var(--info-color, #039be5) 10%, transparent); border: 1px solid color-mix(in srgb, var(--info-color, #039be5) 40%, transparent); }
+    .pebs-wissen ha-icon { --mdc-icon-size: 18px; flex: none; color: var(--info-color, #039be5); }
     .st-wahl { border:1px solid var(--divider-color); border-radius:10px; background:transparent; color:var(--secondary-text-color); font:inherit; font-size:11px; padding:0 4px; height:20px; cursor:pointer; }
     .st-wahl option, .st-wahl optgroup { color:initial; }
     .st-wahl.st-zu_pruefen { color:color-mix(in srgb, var(--warning-color, #ffa600) 70%, var(--primary-text-color, #212121)); border-color:color-mix(in srgb, var(--warning-color, #ffa600) 60%, transparent); font-weight:600; }
@@ -4391,14 +4395,14 @@
         const offenB = !zu && st !== "spaeter";
         return `<div class="hinweis im-berater ${h.schwere} ${zu ? "zu" : ""} ${st === "spaeter" ? "zurueck" : ""}"><div class="ht"><span class="htt">${esc(h.titel)}${this._cz(`hinweis:${h.id}`)}</span></div>
         ${stand ? `<div class="chips h-chips"><span class="chip ${st === "erledigt" ? "gut" : ""}">${esc(stand)}</span></div>` : ""}
-        <div class="knoepfe"><button class="${offenB ? "haupt" : ""}" data-aktion="berater|${esc(h.id)}"><ha-icon icon="mdi:account-tie-voice-outline"></ha-icon>${offenB ? "Im Berater entscheiden" : "Im Berater ansehen"}</button>${h.abo ? `<button data-aktion="zuabo|${esc(h.abo)}">Abo ansehen</button>` : ""}</div></div>`;
+        ${wissenHtml(h)}<div class="knoepfe"><button class="${offenB ? "haupt" : ""}" data-aktion="berater|${esc(h.id)}"><ha-icon icon="mdi:account-tie-voice-outline"></ha-icon>${offenB ? "Im Berater entscheiden" : "Im Berater ansehen"}</button>${h.abo ? `<button data-aktion="zuabo|${esc(h.abo)}">Abo ansehen</button>` : ""}</div></div>`;
       }
       const ohneTun = zu ? STATUS_OHNE_TUN[st] || "" : "";
       const vb = h.verbund;  // ab 1.4.0: in einer anderen Integration erledigt
       const antwortText = st === "spaeter" ? `später – ab ${datum(s.spaeter)}` : st !== "offen" ? STATUS_NAME[st] || st : "";
       // ab 1.7.0: nicht abgeschlossene Hinweise darf Claude abhaken (Dienst eintrag_erledigt, peBs Assistent ab 1.68.0)
       const erledigen = !zu ? { domain: DOMAIN, ziel: `hinweis:${h.id}`, was: `Hinweis „${h.titel}“` } : null;
-      const wg = PebsWeitergeben.knoepfe(this, { id: `hinweis:${h.id}`, titel: `${{ hoch: "Wichtig", mittel: "Prüfen" }[h.schwere] || "Hinweis"}: ${h.titel}`, aufgabe: h.titel, frist: h.art === "probe" || h.art === "verlaengerung" ? h.datum : "", text: [h.text, antwortText ? `Deine Antwort: ${antwortText}` : ""].filter(Boolean).join("\n\n"), quelle: HERKUNFT, tags: ["Finanzen"] , erledigen });
+      const wg = PebsWeitergeben.knoepfe(this, { id: `hinweis:${h.id}`, titel: `${{ hoch: "Wichtig", mittel: "Prüfen" }[h.schwere] || "Hinweis"}: ${h.titel}`, aufgabe: h.titel, frist: h.art === "probe" || h.art === "verlaengerung" ? h.datum : "", text: [h.text, h.wissen?.satz, antwortText ? `Deine Antwort: ${antwortText}` : ""].filter(Boolean).join("\n\n"), quelle: HERKUNFT, tags: ["Finanzen"] , erledigen });
       const marke = !zu ? "" : vb?.von_name ? `${STATUS_NAME[st] || st} in ${vb.von_name}${vb.zeit ? ` am ${datum(String(vb.zeit).slice(0, 10))}` : ""}` : `${STATUS_NAME[st] || st}${s.zeit ? ` am ${datum(String(s.zeit).slice(0, 10))}` : ""}${s.von === "claude" ? " · von Claude" : ""}`;
       const haken = `<button class="haken ${zu ? "an" : ""} ${ohneTun ? "ohne-tun" : ""}" data-aktion="hhaken|${esc(h.id)}|${zu ? "offen" : "erledigt"}" data-vorher="${esc(st)}" data-spaeter="${esc(s.spaeter || "")}" title="${zu ? `wieder öffnen (${esc(STATUS_NAME[st] || st)})` : "erledigt"}"><ha-icon icon="${zu ? ohneTun || "mdi:checkbox-marked-circle" : "mdi:checkbox-blank-circle-outline"}"></ha-icon></button>`;
       const chips = `<div class="chips h-chips">${[
@@ -4408,7 +4412,7 @@
         `<select class="st-wahl st-${esc(st)}" data-pebs-aw-neu data-hinweis="${esc(h.id)}" data-vorher="${esc(st)}" data-spaeter="${esc(s.spaeter || "")}" title="Zustand ändern" aria-label="Zustand von „${esc(h.titel)}“">${statusWahl(st, s.spaeter, s.eigen)}</select>`,
       ].join("")}</div>`;
       return `<div class="hinweis ${h.schwere} ${zu ? "zu" : ""} ${ohneTun ? "ohne-tun" : ""} ${st === "spaeter" ? "zurueck" : ""}"><div class="ht">${haken}<span class="htt">${esc(h.titel)}${this._cz(`hinweis:${h.id}`)}</span></div>
-        <div class="hx">${esc(h.text)}</div>
+        <div class="hx">${esc(h.text)}</div>${wissenHtml(h)}
         ${chips}
         ${this._hSpaeter?.id === h.id ? this._hSpaeterHtml(h.id) : ""}
         ${wg}
@@ -4508,6 +4512,7 @@
         "<b>Kontoauszüge:</b> peBs Kontoauszüge holt die Belege von hier (Dienst <code>kaeufe</code>) und zeigt an jeder Abbuchung von Google, was gekauft wurde.",
         "<b>Speichern:</b> Der gedrückte Knopf blinkt „Wird gespeichert …“ und zeigt danach „✓ Gespeichert“ – klappt es nicht, steht dort rot „✗ Nicht gespeichert“ mit dem Grund darunter.",
         "<b>Markieren und kopieren:</b> Texte und Zahlen lange antippen (Handy, Tablet) oder mit der Maus ziehen bzw. doppelt klicken – dann wie gewohnt kopieren. Bestellnummer und PayPal-Code haben ein eigenes Kopier-Symbol. Solange etwas markiert ist, aktualisiert sich die Karte nicht.",
+        "<b>Lernt aus deinen Antworten (neu in 1.14):</b> Jede Antwort mit „stimmt nicht“, mit Notiz oder mit eigenem Text wird gemerkt. Kommt dieselbe Sache wieder, steht an jedem Hinweis im blauen Kasten, was du damals geantwortet hast. Hast du dieselbe Sache zweimal mit „stimmt nicht“ beantwortet, steht sie danach nur noch als Info da; Wichtiges bleibt immer wichtig. Bei „Claude fragen“ geht das mit. Gespeichert bleiben die letzten 300 Antworten; nimmst du eine zurück, ist sie auch hier weg.<br><b>Unklare Antworten:</b> Versteht die Karte eine eigene Antwort nicht, steht der Eintrag auf „zu klären“, und der Persönliche Assistent fragt unter „Zu entscheiden“ einmal, was sie bedeutet. Das gilt danach in allen peBs-Karten.",
         "<b>„Stimmt nicht“ und eigene Antworten (neu in 1.13):</b> In der Auswahl „Zustand“ gibt es unter „abschließen“ jetzt <b>stimmt nicht</b> – für Hinweise, die falsch sind. Der Hinweis ist damit abgeschlossen, ohne dass etwas zu tun war; schreib in die Notiz, was wirklich war. Über das Suchfeld der Liste („Suchen oder neu …“) kannst du auch eine <b>eigene Antwort</b> eintippen, z. B. „ist längst bezahlt“: Die Integration liest daraus den passenden Zustand (erledigt, stimmt nicht, später …); erkennt sie nichts, steht der Hinweis auf „zu klären“ und zeigt deinen Text. Eigene Antworten stehen danach unter „eigene Antworten“ in der Liste, solange ein Hinweis sie trägt. Im Persönlichen Assistenten steht dafür unter „Anders beantworten …“ der Zustand „stimmt nicht“ und das Feld „Eigene Antwort“. Gespeichert bleibt eine Antwort so lange wie der Hinweis selbst.",
         "<b>Zustand als helles Feld mit Liste (neu in 1.12):</b> Der Zustand eines Eintrags ist kein Auswahlfeld des Geräts mehr, sondern ein helles Feld mit dem jetzigen Zustand und einem Pfeil – so wie „Gerätekategorie“ in der Geräteverwaltung und „Stand“ in der Hausanalyse. Antippen klappt direkt darunter die Liste auf: der jetzige Zustand ist blau hinterlegt, oben grenzt ein Suchfeld die Liste ein (die Tastatur geht erst auf, wenn du hineintippst). Eine Zeile antippen speichert sofort wie bisher; noch einmal aufs Feld tippen klappt die Liste ohne Änderung zu.",
         "<b>✕ zum Leeren:</b> Steht in einem Suchfeld etwas, zeigt es rechts ein ✕ – ein Tipp darauf leert es, ohne dass die Tastatur aufgeht.",

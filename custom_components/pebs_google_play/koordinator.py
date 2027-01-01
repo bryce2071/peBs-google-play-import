@@ -18,6 +18,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from . import assistent as assi
+from . import lernen as ln
 from . import auswertung, hinweise, verbund
 from .const import (
     ASSISTENT_DOMAIN,
@@ -58,6 +59,7 @@ LEER: dict[str, Any] = {
     "abruf": {},  # zeit, fehler, grund, neu_zuletzt, gelesen_zuletzt
     "anpassungen": {"abos": {}},  # id → {status, notiz}
     "antworten": {},  # Hinweis-Kennung → {antwort, bis, zeit}
+    "lernen": {"wissen": [], "eigene": {}},  # was aus deinen Antworten gelernt wurde (lernen.py)
 }
 
 
@@ -75,6 +77,8 @@ class GooglePlay:
         self._task: asyncio.Task[dict[str, Any]] | None = None
         self._sperre = asyncio.Lock()
         self._abmelden: list[Any] = []
+        self.lernen = ln.Lernen(hass, DOMAIN, NAME, lambda: self.daten, lambda hid, wert: self.async_antwort(hid, wert),
+                                lambda: self._speichern_spaeter(), stufen={"schwere": {"mittel": "info"}})
 
     # ------------------------------------------------------------------ Grundlagen
 
@@ -107,6 +111,7 @@ class GooglePlay:
         self.speicher.async_delay_save(lambda: self.daten, 10)
 
     async def async_start(self) -> None:
+        self._abmelden.append(self.lernen.start())
         self.entry.async_create_background_task(self.hass, self.async_berechnen("Start"), f"{DOMAIN}_start")
         self._abmelden.append(async_call_later(self.hass, START_S, self._zeitplan))
         stunden = max(1, int(self.opt.get(CONF_INTERVALL) or 3))
@@ -253,6 +258,7 @@ class GooglePlay:
             except Exception:  # noqa: BLE001 – ein Fehler in der Auswertung soll die Integration nicht stoppen
                 _LOGGER.exception("Auswertung von peBs Google Play fehlgeschlagen (%s)", grund)
                 return None
+            self.lernen.anwenden((self.ergebnis or {}).get("hinweise") or [])
         async_dispatcher_send(self.hass, SIGNAL_NEU)
         self.hass.bus.async_fire(VERBUND_EREIGNIS, {"herkunft": DOMAIN})  # ab 1.4.0: Zentrale holt neu
         return self.ergebnis
@@ -269,12 +275,15 @@ class GooglePlay:
 
     def assistent_offen(self, mit_verworfen: bool = False) -> dict[str, Any]:
         """Für „Zu entscheiden“ im peBs Assistenten (ab 1.10.0): die Hinweise als Gruppe."""
-        return {"ok": True, "name": NAME,
-                "gruppen": assi.gruppen(self.ergebnis, dt_util.now().date().isoformat(), mit_verworfen)}
+        return {"ok": True, "name": NAME, "gruppen": self.lernen.gruppen(
+            assi.gruppen(self.ergebnis, dt_util.now().date().isoformat(), mit_verworfen),
+            (self.ergebnis or {}).get("hinweise"))}
 
     async def async_assistent_entscheiden(self, gruppe: str, eid: str, aktion: str,
                                           werte: dict[str, Any] | None) -> dict[str, Any]:
         """Antwort aus „Zu entscheiden“ (ab 1.10.0) – derselbe Weg wie die Karte (``async_antwort``)."""
+        if gruppe == ln.GRUPPE:  # „Was bedeutet deine Antwort …?“ (lernen.py)
+            return await self.lernen.entscheiden(eid, aktion)
         if gruppe != assi.GRUPPE_HINWEISE:
             return {"ok": False, "fehler": f"Unbekannter Bereich „{gruppe}“."}
         if not any(h.get("id") == eid for h in (self.ergebnis or {}).get("hinweise") or []):
@@ -288,6 +297,7 @@ class GooglePlay:
             return {"ok": False, "fehler": r.get("fehler") or "Nicht gespeichert."}
         return {"ok": True, "text": r.get("text") or "Gespeichert."}
 
+    @ln.lernend
     async def async_antwort(self, hinweis_id: str, antwort: str, verbund_von: dict[str, Any] | None = None,
                             spaeter: str | None = None) -> dict[str, Any]:
         """Antwort auf einen Hinweis (ab 1.6.0 mit den Zuständen von „Zu tun“ im peBs Assistenten, ``hinweise``):
