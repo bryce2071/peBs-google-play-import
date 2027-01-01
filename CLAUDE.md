@@ -268,3 +268,17 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
   (`_a_berater`, Sprung mit `eintrag: <Kennung>` direkt zum Eintrag). Ohne Assistent bleibt die alte Bedienung.
 - Regel „jedes Thema nur einmal“ (1.1.2027): Was an zwei Stellen dasselbe meint, steht im Assistenten einmal.
 - In der Karte erklärt unter „Wichtig zu wissen“.
+
+## Farbige Marken in „Nächste Termine“ und an Abos (ab 1.11.0)
+
+- Wunsch des Nutzers (1.1.2027, Bildschirmfoto mit eingekreisten Stellen): Was an einem Termin besonders ist (gekündigt,
+  Preisänderung …), soll farbig oder als Marke auffallen, damit man es sofort erfasst.
+- Karte: Helfer `tMarke(farbe, icon, text)` und `preisMarke(neu, alt, text)` (direkt nach `TERMIN_ART`), Stil `.tmarke`
+  (`rot`, `gruen`, `orange`), zweite Zeile als `.u.tz` (umbrechend, nichts wird abgeschnitten).
+  - Rot: `art` „ende“ („gekündigt – endet“), neuer Preis teurer (Pfeil hoch, „· teurer“).
+  - Grün: neuer Preis günstiger (Pfeil runter, „· günstiger“).
+  - Orange: `probe_ende`, neuer Preis ohne bekannten alten Preis.
+  - Normale Abbuchung: keine Marke.
+- `_terminZeile` (Übersicht) und `_aboZeile` (Reiter „Abos“: „gekündigt – läuft bis …“, „Probeabo bis …“, „neuer Preis ab …“).
+- Nur die Karte geändert, Daten und Kalender gleich. Erklärt hinter dem Fragezeichen (Reiter Übersicht und Abos).
+- Neue Besonderheiten an Terminen ebenfalls als Marke in einer dieser drei Farben zeigen, nicht als grauen Text.

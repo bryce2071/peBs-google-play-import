@@ -50,7 +50,7 @@ titel: Google Play   # optional
 tab: abos            # optional: uebersicht, abos, kaeufe, hinweise, abruf
 ```
 
-Tabs: **Übersicht** (Kacheln, wichtige Hinweise, nächste Termine, Ausgaben je Monat, wofür am meisten),
+Tabs: **Übersicht** (Kacheln, wichtige Hinweise, nächste Termine – Besonderes wie „gekündigt“ oder ein neuer Preis als farbige Marke, Ausgaben je Monat, wofür am meisten),
 **Abos** (laufend, gekündigt, beendet; aufgeklappt mit Verlauf, Links zum Verwalten, eigenem Status und Notiz),
 **Käufe** (alle Zahlungen und Erstattungen mit Suche und Filtern, Bestellnummer und PayPal-Code zum Kopieren),
 **Hinweise** und **Abruf & Hilfe** (Stand, „Jetzt abrufen“, „Alle Mails neu lesen“, nicht erkannte Mails). Jeder

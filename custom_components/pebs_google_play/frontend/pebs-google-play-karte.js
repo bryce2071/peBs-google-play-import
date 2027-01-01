@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.10.0";
+  const VERSION = "1.11.0";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -78,6 +78,14 @@
   const zahlungen = (n) => `${zahlF(n)} ${n === 1 ? "Zahlung" : "Zahlungen"}`;
   const STATUS_FARBE = { probe: "orange", aktiv: "gruen", gekuendigt: "rot", beendet: "grau", unklar: "grau" };
   const TERMIN_ART = { zahlung: "Abbuchung", probe_ende: "Probeabo endet – danach kostenpflichtig", ende: "endet (gekündigt)", preis: "neuer Preis – keine Abbuchung" };
+  // Farbige Marke (ab 1.11.0) – rot, gruen oder orange, mit kleinem Symbol
+  const tMarke = (farbe, icon, text) => `<span class="tmarke ${farbe}"><ha-icon icon="${icon}"></ha-icon>${esc(text)}</span>`;
+  // Preisänderung: günstiger = grün (Pfeil runter), teurer = rot (Pfeil hoch), Richtung unbekannt = orange
+  const preisMarke = (neu, alt, text) => {
+    const n = Number(neu), a = Number(alt);
+    const kennt = neu != null && alt != null && neu !== "" && alt !== "" && isFinite(n) && isFinite(a) && n !== a;
+    return kennt ? (n < a ? tMarke("gruen", "mdi:arrow-down-bold", `${text} · günstiger`) : tMarke("rot", "mdi:arrow-up-bold", `${text} · teurer`)) : tMarke("orange", "mdi:tag-outline", text);
+  };
   const LINKS = {
     abos: "https://play.google.com/store/account/subscriptions",
     verlauf: "https://play.google.com/store/account/orderhistory",
@@ -303,6 +311,14 @@
     .zeile .n { font-weight:600; font-size:.9rem; overflow:hidden; text-overflow:ellipsis; }
     .zeile .u { font-size:.78rem; color:var(--secondary-text-color); overflow:hidden; text-overflow:ellipsis; }
     .zeile .b { text-align:right; font-weight:600; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    /* Marken in „Nächste Termine“ und an Abos (ab 1.11.0): rot = endet/teurer, grün = günstiger, orange = Achtung */
+    .tmarke { display:inline-flex; align-items:center; gap:3px; padding:1px 8px 1px 6px; border-radius:10px; font-size:.74rem; font-weight:600; line-height:1.45; white-space:nowrap; vertical-align:1px; border:1px solid transparent; }
+    .tmarke ha-icon { --mdc-icon-size:13px; display:inline-flex; }
+    .tmarke.rot { color:#c62828; background:rgba(229,57,53,.13); border-color:rgba(229,57,53,.45); }
+    .tmarke.gruen { color:#2e7d32; background:rgba(52,168,83,.15); border-color:rgba(52,168,83,.5); }
+    .tmarke.orange { color:#b26a00; background:rgba(255,166,0,.16); border-color:rgba(255,166,0,.55); }
+    @media (prefers-color-scheme: dark) { .tmarke.rot { color:#ff8a80; } .tmarke.gruen { color:#81c995; } .tmarke.orange { color:#ffc04d; } }
+    .zeile .u.tz { display:flex; flex-wrap:wrap; align-items:center; gap:3px 6px; overflow:visible; }
     .zeile .bu { text-align:right; font-size:.76rem; color:var(--secondary-text-color); white-space:nowrap; }
     .zeile .det { grid-column:1/-1; font-size:.82rem; background:var(--secondary-background-color, rgba(127,127,127,.06)); border-radius:10px; padding:8px 10px; margin-top:4px; cursor:default; }
     /* Home Assistant sperrt im Dashboard das Markieren (hui-root: user-select:none) – Texte der Karte wieder markierbar */
@@ -3924,11 +3940,17 @@
     _terminZeile(t) {
       const preisZeile = t.art === "preis";
       const neu = t.preis_neu ?? t.betrag;
-      const u = preisZeile
-        ? `neuer Preis${ok(neu) ? ` ${eur(neu)}` : ""}${ok(t.preis_alt) ? ` statt ${eur(t.preis_alt)}` : ""} – keine Abbuchung`
-        : `${TERMIN_ART[t.art] || ""}${t.neuer_preis && ok(t.preis_alt) ? ` · neuer Preis, bisher ${eur(t.preis_alt)}` : ""}`;
       const b = preisZeile || !ok(t.betrag) ? "" : eur(t.betrag);
-      return `<div class="zeile klickbar" data-aktion="zuabo|${esc(t.abo)}"><div><div class="n">${esc(t.name)}</div><div class="u">${datum(t.datum)} · ${esc(u)}</div></div><div class="b ${t.art === "probe_ende" ? "minus" : ""}">${b}</div></div>`;
+      // Ab 1.11.0: Besonderes steht als farbige Marke hinter dem Datum, damit es sofort auffällt.
+      const teile = [];
+      if (t.art === "ende") teile.push(tMarke("rot", "mdi:close-circle-outline", "gekündigt – endet"));
+      else if (t.art === "probe_ende") teile.push(tMarke("orange", "mdi:alert-outline", "Probeabo endet – danach kostenpflichtig"));
+      else if (preisZeile) teile.push(preisMarke(neu, t.preis_alt, `neuer Preis${ok(neu) ? ` ${eur(neu)}` : ""}${ok(t.preis_alt) ? ` statt ${eur(t.preis_alt)}` : ""}`), `<span>keine Abbuchung</span>`);
+      else {
+        teile.push(`<span>${esc(TERMIN_ART[t.art] || "")}</span>`);
+        if (t.neuer_preis && ok(t.preis_alt)) teile.push(preisMarke(t.betrag, t.preis_alt, `neuer Preis, bisher ${eur(t.preis_alt)}`));
+      }
+      return `<div class="zeile klickbar" data-aktion="zuabo|${esc(t.abo)}"><div><div class="n">${esc(t.name)}</div><div class="u tz"><span>${datum(t.datum)}</span>${teile.join("")}</div></div><div class="b ${t.art === "probe_ende" ? "minus" : ""}">${b}</div></div>`;
     }
 
     _tab_abos() {
@@ -3955,7 +3977,7 @@
       const preis = ok(a.preis) ? `${eur(a.preis)}${ZYKLUS_KURZ[a.zyklus] || (a.zyklus ? ` / ${a.zyklus}` : "")}` : "–";
       return `<div class="zeile klickbar" data-abo="${esc(a.id)}" data-aktion="umschalten|${esc(id)}">
         <div><div class="n"><ha-icon class="symbol" icon="${aboSymbol(a)}"></ha-icon>${esc(a.name)}${this._cz(`abo:${a.id}`)} <span class="marke ${STATUS_FARBE[a.status] || ""}">${esc(a.status_text)}</span>${a.eigen ? ` <span class="marke grau" title="Status selbst festgelegt">eigen</span>` : ""}</div>
-          <div class="u">${esc(zeile2)}${a.preis_neu ? ` · neuer Preis ab ${datumK(a.preis_ab)}: ${eur(a.preis_neu)}` : ""}${a.kaeufer ? ` · ${esc(a.kaeufer)}` : ""}</div></div>
+          <div class="u tz">${a.status === "gekuendigt" ? tMarke("rot", "mdi:close-circle-outline", zeile2) : a.status === "probe" ? tMarke("orange", "mdi:alert-outline", zeile2) : `<span>${esc(zeile2)}</span>`}${a.preis_neu ? preisMarke(a.preis_neu, a.preis, `neuer Preis ab ${datumK(a.preis_ab)}: ${eur(a.preis_neu)}`) : ""}${a.kaeufer ? `<span>${esc(a.kaeufer)}</span>` : ""}</div></div>
         <div><div class="b">${preis}</div><div class="bu">${ok(a.preis_monat) && a.zyklus !== "Monat" ? `${eur(a.preis_monat)} im Monat` : a.zahlungen ? `${a.zahlungen}× · ${eur(a.summe, 0)}` : ""}</div></div>
         ${auf ? this._aboDetails(a) : ""}
       </div>`;
@@ -4225,11 +4247,13 @@
         uebersicht: [
           "Kacheln: laufende Abos, Abokosten im Monat und Jahr (Jahresabos anteilig), nächste Abbuchung, nächstes Ende eines Probeabos, Ausgaben in diesem Jahr und offene Hinweise.",
           "„Nächste Termine“: erwartete Abbuchungen, Ende von Probeabos und gekündigten Abos, Preisänderungen – ein Tipp öffnet das Abo. Dieselben Termine stehen im Kalender „peBs Google Play Abos“.",
+          "<b>Farbige Marken (neu in 1.11):</b> Besonderes steht als farbige Marke hinter dem Datum, damit es sofort auffällt. <b>Rot</b>: „gekündigt – endet“ (das Abo läuft an diesem Tag aus) und „neuer Preis … · teurer“. <b>Grün</b>: „neuer Preis … · günstiger“. <b>Orange</b>: „Probeabo endet – danach kostenpflichtig“ und ein neuer Preis, bei dem der bisherige nicht bekannt ist. Eine normale Abbuchung bleibt ohne Marke.",
           "<b>Preisänderung:</b> Kündigt Google einen neuen Preis an, ist das keine eigene Abbuchung. Er steht bei der ersten Abbuchung zum neuen Preis – mit „neuer Preis, bisher …“ darunter. Nur wenn bis dahin (13 Monate) keine Abbuchung mehr ansteht, kommt eine eigene Zeile „neuer Preis … statt … – keine Abbuchung“, ohne Betrag rechts. Bis zum Stichtag gilt der alte Preis; so zeigt ihn auch Google selbst.",
           "„Ausgaben je Monat“: Abos und einzelne Käufe getrennt, abzüglich Erstattungen; ein Tipp auf eine Säule zeigt die Werte. „Wofür am meisten“: alle Zahlungen je App seit dem ersten Kauf – ein Tipp zeigt die Zahlungen.",
         ],
         abos: [
           "Oben die Auswahl: laufende Abos (mit Probeabos), gekündigte, die noch laufen, beendete und alle. Die Suche findet App, Artikel, Entwickler, Bestellnummer und Notiz.",
+          "<b>Farbige Marken (neu in 1.11):</b> Wie in „Nächste Termine“ – rot „gekündigt – läuft bis …“ und ein teurerer neuer Preis, grün ein günstigerer neuer Preis, orange „Probeabo bis …“.",
           "Jede Zeile: Name, Status, nächste Zahlung bzw. Ende, Preis; Jahresabos auch, was das im Monat ist. Aufgeklappt: App und Entwickler, seit wann, Zahlungen und Summe, Zahlungsart, Kündigung, Preisänderung, Bestellnummer zum Kopieren und der ganze Verlauf (Probeabo, Zahlungen, Erinnerungen, Kündigung).",
           "<b>Status selbst festlegen:</b> Stimmt der erkannte Status nicht (z. B. über die Website des Anbieters gekündigt), wähle ihn aus und tippe „Speichern“ – „wie erkannt“ nimmt das wieder weg. Eine Notiz bleibt am Abo.",
           "Kündigen geht nur bei Google Play selbst: „Google Play: Abos“ öffnet die Liste deiner Abos (YouTube Premium aus dem Browser: „YouTube: Mitgliedschaften“).",
