@@ -53,7 +53,7 @@ SCHEMA_AKTUALISIEREN = vol.Schema({vol.Optional("neu", default=False): cv.boolea
                                    vol.Optional("warten", default=False): cv.boolean})
 SCHEMA_DATEN = vol.Schema({vol.Optional("teile"): vol.All(cv.ensure_list, [vol.In(TEILE)])})
 SCHEMA_KAEUFE = vol.Schema({vol.Optional("ab"): vol.Any(None, cv.date)})
-SCHEMA_ANTWORT = vol.Schema({vol.Required("hinweis_id"): cv.string, vol.Required("antwort"): vol.In(ANTWORTEN),
+SCHEMA_ANTWORT = vol.Schema({vol.Required("hinweis_id"): cv.string, vol.Required("antwort"): vol.Any(vol.In(ANTWORTEN), vol.Match(r"^eigen:\S.{0,79}$")),
                              vol.Optional("spaeter"): cv.string})
 SCHEMA_VERBUND_STATUS = vol.Schema({
     vol.Required("id"): cv.string, vol.Required("status"): vol.In(VERBUND_STATUS),

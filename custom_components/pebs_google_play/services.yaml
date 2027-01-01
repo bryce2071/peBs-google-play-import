@@ -49,6 +49,7 @@ antwort:
             - "hat_sich_erledigt"
             - "abgelehnt"
             - "ignoriert"
+            - "falsch"
     spaeter:
       example: "2027-01-15"
       selector:

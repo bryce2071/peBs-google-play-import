@@ -22,7 +22,7 @@ ZYKLUS_TEXT = {"Woche": "pro Woche", "Monat": "pro Monat", "Quartal": "pro Quart
 # ab 1.6.0 die Zustände von „Zu tun“ im peBs Assistenten (hinweise.STATUS) und „spaeter“ (mit Tag); die alten Werte
 # (ignorieren, wieder) gelten weiter
 ANTWORTEN = ("offen", "zu_pruefen", "zu_klaeren", "wartet", "spaeter", "erledigt", "hat_sich_erledigt", "abgelehnt",
-             "ignoriert", "ignorieren", "wieder", "zuruecksetzen", "nichts_zu_tun", "nein")
+             "ignoriert", "falsch", "stimmt_nicht", "ignorieren", "wieder", "zuruecksetzen", "nichts_zu_tun", "nein")
 ERSTATTUNG_TITEL = {"erstattet": "Erstattet", "abgelehnt": "Erstattung abgelehnt", "beantragt": "Erstattung beantragt"}
 SPAETER_TAGE = 7
 PROBE_HINWEIS_TAGE = 14  # so lange vor dem Ende eines Probeabos erscheint der Hinweis

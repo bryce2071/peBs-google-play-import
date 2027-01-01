@@ -26,7 +26,7 @@ def test_gruppe_mit_offenen_und_abgeschlossenen():
     e = g["eintraege"][0]
     assert e["datum"] == "2027-01-03" and "Probeabo" in e["unter"] and "kostenpflichtig" in e["hinweis"]
     assert [a["key"] for a in e["aktionen"]] == ["erledigt", "hat_sich_erledigt", "anders"]
-    assert [f["key"] for f in e["felder"]] == ["zustand", "wieder_am"]
+    assert [f["key"] for f in e["felder"]] == ["zustand", "wieder_am", "eigene_antwort"]
     assert [e["id"] for e in g["verworfen"]] == ["preis:a2:2027-02-01"] and g["verworfen"][0]["aktionen"][0]["key"] == "offen"
     assert assi.gruppen(_erg(), HEUTE)[0]["verworfen"] == []
 
