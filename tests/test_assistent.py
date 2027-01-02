@@ -36,3 +36,17 @@ def test_antworten():
     assert assi.hinweis_antwort("anders", {"zustand": "spaeter", "wieder_am": "2027-01-20"})["spaeter"] == "2027-01-20"
     with pytest.raises(ValueError):
         assi.hinweis_antwort("anders", {})
+
+
+def test_belege_in_der_frage():
+    """Ab 1.15.0: Abo-Daten, letzte Zahlungen und Link stehen in der Frage."""
+    erg = {**_erg(), "abos": [{"id": "a1", "name": "Muster-App", "preis": 4.99, "zyklus": "Monat", "status_text": "Probeabo",
+                               "verlauf": [{"datum": f"2026-{m:02d}-01", "art": "verlaengerung", "betrag": 4.99}
+                                           for m in range(1, 11)]}]}
+    e = assi.gruppen(erg, HEUTE)[0]["eintraege"][0]
+    assert {"name": "Preis", "wert": 4.99, "einheit": "€"} in e["tabelle"]
+    assert len(e["details"]) == 8 and e["details"][0]["datum"] == "2026-10-01" and "von 10" in e["details_titel"]
+    assert e["quellen"][0]["url"].startswith("https://play.google.com/")
+    k = {"hinweise": [{"id": "erstattung:k1", "kauf": "k1", "titel": "T", "text": "", "offen": True}],
+         "kaeufe": [{"id": "k1", "produkt": "Musterspiel", "betrag": 2.0, "erstattung": {"status": "erstattet"}}]}
+    assert assi.gruppen(k, HEUTE)[0]["eintraege"][0]["tabelle_titel"] == "Der Kauf"

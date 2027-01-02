@@ -340,3 +340,9 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
 - Karte: `wissenHtml` (blauer Kasten `.pebs-wissen`, Feld `wissen.satz`). Erklärt unter „Wichtig zu wissen“ („Lernt aus deinen
   Antworten“) samt Aufbewahrung. Neue Integrationen mit Hinweisen: `lernen.py` ebenso einbauen.
 - Test: `tests/test_lernen.py`.
+
+## Jede Frage bringt ihre Belege mit (ab 1.15.0, Regel für alle peBs-Integrationen)
+
+- Nutzer, 2.1.2027: Jede Frage im Persönlichen Assistenten muss alles direkt dabeihaben, was man zum Beantworten braucht.
+- `assistent.belege`: Tabelle mit den Daten des Abos bzw. Kaufs, darunter die letzten Zahlungen und Mails (`verlauf`), dazu der
+  Link zu den Abos bei Google Play (`quellen`, Anzeige ab peBs Assistent 1.119.0). Test: `test_belege_in_der_frage`.

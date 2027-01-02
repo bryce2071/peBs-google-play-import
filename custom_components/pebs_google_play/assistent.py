@@ -67,7 +67,54 @@ def _felder(status: str, spaeter: str, notiz: str) -> list[dict[str, Any]]:
     ]
 
 
-def hinweis_eintrag(h: dict[str, Any], heute: str) -> tuple[dict[str, Any], bool]:
+VERLAUF_ART = {"abo": "Abo abgeschlossen", "verlaengerung": "Verlängerung", "probe_start": "Probeabo begonnen",
+               "probe_ende": "Erste Zahlung nach dem Probeabo", "kuendigung": "Kündigung", "abonniert": "Wieder abonniert",
+               "preisaenderung": "Preisänderung", "aenderung": "Abo geändert", "ende_bald": "Endet bald",
+               "probe_erinnerung": "Erinnerung: Probeabo endet", "verlaengerung_erinnerung": "Erinnerung: Verlängerung",
+               "abo_wechsel": "Abo-Wechsel", "zahlung": "Zahlung"}
+VERLAUF_ZEILEN = 8
+ABOS_URL = "https://play.google.com/store/account/subscriptions"
+
+
+def belege(h: dict[str, Any], ergebnis: dict[str, Any] | None) -> dict[str, Any]:
+    """Ab 1.15.0 (Regel des Nutzers vom 2.1.2027: Jede Frage bringt alles zum Beantworten mit): die Daten des Abos bzw.
+    Kaufs, die letzten Zahlungen und der Link zu den Abos bei Google Play."""
+    erg = ergebnis or {}
+    a = next((x for x in erg.get("abos") or [] if x.get("id") == h.get("abo")), None) if h.get("abo") else None
+    k = next((x for x in erg.get("kaeufe") or [] if x.get("id") == h.get("kauf")), None) if h.get("kauf") else None
+    if a:
+        zeilen = [("Abo", a.get("name"), ""), ("App", a.get("app"), ""), ("Stand", a.get("status_text"), ""),
+                  ("Preis", a.get("preis"), "€"), ("Abrechnung", a.get("zyklus"), ""), ("Neuer Preis", a.get("preis_neu"), "€"),
+                  ("Neuer Preis ab", _datum(a.get("preis_ab")), ""), ("Läuft seit", _datum(a.get("beginn")), ""),
+                  ("Probeabo bis", _datum(a.get("probe_ende")), ""), ("Nächste Zahlung", _datum(a.get("naechste")), ""),
+                  ("Letzte Zahlung", _datum(a.get("letzte")), ""), ("Bisher bezahlt", a.get("summe"), "€"),
+                  ("Bezahlt mit", a.get("zahlung"), ""), ("Käufer", a.get("kaeufer"), ""), ("Notiz", a.get("notiz"), "")]
+        verlauf = sorted(a.get("verlauf") or [], key=lambda v: str(v.get("datum") or ""), reverse=True)
+        aus: dict[str, Any] = {"quellen": [{"titel": "Deine Abos bei Google Play", "url": ABOS_URL}]}
+        if verlauf:
+            aus["details_titel"] = "Zahlungen und Mails zu diesem Abo" + (
+                f" (die letzten {VERLAUF_ZEILEN} von {len(verlauf)})" if len(verlauf) > VERLAUF_ZEILEN else "")
+            aus["details"] = [{
+                "id": f"v{i}", "datum": str(v.get("datum") or "")[:10],
+                "titel": VERLAUF_ART.get(str(v.get("art") or ""), str(v.get("art") or "Zahlung")),
+                **({"betrag": v["betrag"]} if v.get("betrag") is not None else {}),
+                **({"text": f"Preis {v['preis']} €"} if v.get("betrag") is None and v.get("preis") else {}),
+            } for i, v in enumerate(verlauf[:VERLAUF_ZEILEN])]
+    elif k:
+        e = k.get("erstattung") or {}
+        zeilen = [("Gekauft", k.get("produkt"), ""), ("App", k.get("app"), ""), ("Datum", _datum(k.get("datum")), ""),
+                  ("Betrag", k.get("betrag"), "€"), ("Käufer", k.get("kaeufer"), ""), ("Bezahlt mit", k.get("zahlung"), ""),
+                  ("Bestellnummer", k.get("nr"), ""), ("Erstattung", e.get("status"), ""),
+                  ("Erstattung am", _datum(e.get("datum")), "")]
+        aus = {}
+    else:
+        return {}
+    aus["tabelle_titel"] = "Das Abo" if a else "Der Kauf"
+    aus["tabelle"] = [{"name": n, "wert": w, **({"einheit": x} if x else {})} for n, w, x in zeilen if w not in (None, "")]
+    return aus
+
+
+def hinweis_eintrag(h: dict[str, Any], heute: str, ergebnis: dict[str, Any] | None = None) -> tuple[dict[str, Any], bool]:
     """Ein Hinweis als Eintrag für „Zu entscheiden“ – (eintrag, offen)."""
     a = h.get("antwort") or {}
     st = str(a.get("status") or "offen")
@@ -88,6 +135,7 @@ def hinweis_eintrag(h: dict[str, Any], heute: str) -> tuple[dict[str, Any], bool
     }
     if h.get("betrag"):
         e["betrag"] = h["betrag"]
+    e.update(belege(h, ergebnis))
     if offen:
         e["aktionen"] = [dict(AKTION_ERLEDIGT), dict(AKTION_NICHTS), dict(AKTION_ANDERS)]
         e["felder"] = _felder(st, str(a.get("spaeter") or ""), str(a.get("notiz") or ""))
@@ -124,7 +172,7 @@ def gruppen(ergebnis: dict[str, Any] | None, heute: str, mit_verworfen: bool = F
     for h in (ergebnis or {}).get("hinweise") or []:
         if not h.get("id"):
             continue
-        e, offen = hinweis_eintrag(h, heute)
+        e, offen = hinweis_eintrag(h, heute, ergebnis)
         (offen_h if offen else zu_h).append(e)
     return [
         {"key": GRUPPE_HINWEISE, "titel": "Google Play: Hinweise", "icon": "mdi:google-play",
