@@ -346,3 +346,8 @@ Das Repo ist öffentlich. Seit 6.12.2026 gilt (so für alle peBs-Repos festgeleg
 - Nutzer, 2.1.2027: Jede Frage im Persönlichen Assistenten muss alles direkt dabeihaben, was man zum Beantworten braucht.
 - `assistent.belege`: Tabelle mit den Daten des Abos bzw. Kaufs, darunter die letzten Zahlungen und Mails (`verlauf`), dazu der
   Link zu den Abos bei Google Play (`quellen`, Anzeige ab peBs Assistent 1.119.0). Test: `test_belege_in_der_frage`.
+
+### „Was bedeutet deine Antwort …?“ zeigt die Hinweise dazu (ab 1.15.1)
+
+- `lernen.py` (gleich in allen Integrationen damit): Die Frage bringt unter `details` die Hinweise mit, bei denen so geantwortet
+  wurde – Titel, Tag, Text, Notiz (Regel vom 2.1.2027: Jede Frage bringt alles zum Beantworten mit).
