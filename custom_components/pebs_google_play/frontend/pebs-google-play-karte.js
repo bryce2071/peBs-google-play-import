@@ -10,7 +10,7 @@
  */
 (() => {
   const TAG = "pebs-google-play-karte";
-  const VERSION = "1.16.1";
+  const VERSION = "1.17.0";
   if (customElements.get(TAG)) return;
   const DOMAIN = "pebs_google_play";
   const HERKUNFT = "peBs Google Play";
@@ -2059,6 +2059,46 @@
     .pebs-aw-gruppe { font-size:.72rem; letter-spacing:.04em; text-transform:uppercase; color:var(--secondary-text-color, #727272); padding:8px 8px 3px; }
   `;
 
+  // ------------------------------------------------------------------ „Für dich“ (gleich in allen peBs-Karten)
+  // Kasten unter jedem Abschnitt, der nur etwas auflistet: Was heißt das für mich? Drei Arten: „nichts“ = nichts zu tun
+  // (grün), „kann“ = freiwillig (blau), „frage“ = wartet auf eine Antwort (orange, immer mit dem Weg dorthin). Davor steht
+  // im Abschnitt ein Satz, was die Liste zeigt und woher sie kommt.
+  // Einbinden: PebsFuerDich.anbinden(shadowRoot); im HTML: PebsFuerDich.html("nichts", "Nichts zu tun. …") – der Text ist
+  // fertiges HTML, Namen aus Daten vorher mit esc() sichern.
+  class PebsFuerDich {
+    static html(art, text) {
+      const a = PebsFuerDich.ARTEN[art] ? art : "nichts";
+      return `<div class="pebs-fd ${a}"><ha-icon icon="${PebsFuerDich.ARTEN[a]}"></ha-icon><div><b>Für dich:</b> ${text}</div></div>`;
+    }
+
+    static anbinden(wurzel) {
+      if (!wurzel || PebsFuerDich.gebunden.has(wurzel)) return;
+      PebsFuerDich.gebunden.add(wurzel);
+      try {
+        const blatt = new CSSStyleSheet();
+        blatt.replaceSync(PebsFuerDich.stil());
+        wurzel.adoptedStyleSheets = [...(wurzel.adoptedStyleSheets || []), blatt];
+      } catch (e) {
+        // ältere Browser oder Tests ohne echtes DOM: der Text steht da, nur ohne Farbe
+      }
+    }
+
+    static stil() {
+      return `
+        .pebs-fd { display: flex; gap: 7px; align-items: flex-start; margin: 8px 0; padding: 6px 9px; border-radius: 8px; font-size: 13px; line-height: 1.45; color: var(--primary-text-color); background: rgba(67, 160, 71, .12); }
+        .pebs-fd > ha-icon { --mdc-icon-size: 17px; flex: none; margin-top: 1px; color: #43a047; }
+        .pebs-fd > div { min-width: 0; overflow-wrap: anywhere; }
+        .pebs-fd.kann { background: rgba(30, 136, 229, .12); }
+        .pebs-fd.kann > ha-icon { color: #1e88e5; }
+        .pebs-fd.frage { background: rgba(251, 140, 0, .15); }
+        .pebs-fd.frage > ha-icon { color: #fb8c00; }
+      `;
+    }
+  }
+  PebsFuerDich.ARTEN = { nichts: "mdi:check-circle-outline", kann: "mdi:pencil-outline", frage: "mdi:help-circle-outline" };
+  PebsFuerDich.gebunden = new WeakSet();
+  // ------------------------------------------------------------------ Ende „Für dich“
+
   // ------------------------------------------------------------------ ✕ zum Leeren (gleich in allen peBs-Karten)
   // Jedes Eingabe- und Suchfeld (Text, Zahl, Suche, E-Mail, Telefon, Passwort, mehrzeilig) zeigt rechts ein ✕, sobald etwas
   // drinsteht: in Suchfeldern immer, in den anderen Feldern, solange man darin schreibt (am Rechner auch beim Darüberfahren).
@@ -3859,6 +3899,7 @@
       PebsEinblenden.fuer(this).orte = ".knoepfe, .hbz, li, .klein, .googlelinks, .zeile";
       this._mk = new PebsMarkieren(this.shadowRoot, { tips: ".tip" });
       PebsLeeren.anbinden(this.shadowRoot); // ✕ zum Leeren in allen Eingabe- und Suchfeldern
+      PebsFuerDich.anbinden(this.shadowRoot); // Kasten „Für dich“ unter Abschnitten, die nur etwas auflisten
       PebsAuswahl.anbinden(this.shadowRoot, "select.st-wahl"); // Zustand als helles Feld mit Liste
       PebsAktualisieren.anbinden(this.shadowRoot); // animierte Aktualisieren-Knöpfe
       this._tab = "uebersicht";
@@ -4747,6 +4788,16 @@
         ${this._hBereichHtml("erledigt", "Erledigt", zu, "mdi:check-all")}`;
     }
 
+    // Nicht erkannte Mails: nur wichtig, wenn sie neu sind – alte ändern an den heutigen Abos nichts
+    _fuerDichUnbekannt(liste) {
+      // Fehlt der Tag an der Mail, gilt ein Datum aus dem Betreff; steht auch dort keins, bleibt das Alter offen
+      const tage = liste.map((u) => String(u.datum || "").slice(0, 10) || (/(\d{2})\.(\d{2})\.(\d{4})/.exec(u.betreff || "") || []).slice(1).reverse().join("-"));
+      const neueste = tage.every(Boolean) ? tage.slice().sort().pop() || "" : "";
+      const grenze = new Date(Date.now() - 365 * 864e5).toISOString().slice(0, 10);
+      if (neueste && neueste < grenze) return PebsFuerDich.html("nichts", `Nichts zu tun. Die neueste ist vom ${datum(neueste)} und damit zu alt, um an deinen heutigen Abos etwas zu ändern.`);
+      return PebsFuerDich.html("kann", "Nur wenn dir bei „Abos“ oder „Käufe“ etwas fehlt: Eine dieser Mails kann der Grund sein. Nachsehen kannst du ganz unten über „Google Play: Bestellverlauf“.");
+    }
+
     // ---------- Tab Abruf & Hilfe
 
     _tab_abruf() {
@@ -4767,8 +4818,8 @@
           <tr><td>Käufe</td><td>${zahlungen(kz.kaeufe || 0)} ${kz.erster_kauf ? `vom ${datum(kz.erster_kauf)} bis ${datum(kz.letzter_kauf)}` : ""}</td></tr>
           <tr><td>Abos</td><td>${zahlF(kz.abos_aktiv || 0)} laufen, ${zahlF(kz.abos_probe || 0)} im Probeabo, ${zahlF(kz.abos_gekuendigt || 0)} gekündigt, ${zahlF((kz.abos_beendet || 0) + (kz.abos_unklar || 0))} beendet</td></tr>
         </table>
-        ${unbekannt.length ? `<h3><ha-icon icon="mdi:help-rhombus-outline"></ha-icon>Nicht erkannte Mails<span class="r">${zahlF(a.unbekannt || unbekannt.length)}</span></h3><div class="klein">Mails von Google Play zu einem Kauf oder Abo, deren Aufbau die Integration (noch) nicht kennt – sie zählen nicht mit.</div>${unbekannt.slice(0, 20).map((u) => `<div class="zeile"><div><div class="n">${esc(u.betreff)}</div><div class="u">${datum(u.datum)}</div></div></div>`).join("")}` : ""}
-        ${ereignisse.length ? `<h3><ha-icon icon="mdi:email-outline"></ha-icon>Zuletzt gelesene Abo-Mails</h3>${ereignisse.map((e) => `<div class="zeile"><div><div class="n">${esc(e.app || e.artikel || "Google Play")}</div><div class="u">${datum(e.datum)} · ${esc(verlaufText(e))}</div></div><div class="b">${ok(e.preis) ? eur(e.preis) : ok(e.betrag) ? eur(e.betrag) : ""}</div></div>`).join("")}` : ""}
+        ${unbekannt.length ? `<h3><ha-icon icon="mdi:help-rhombus-outline"></ha-icon>Nicht erkannte Mails<span class="r">${zahlF(a.unbekannt || unbekannt.length)}</span></h3><div class="klein">Mails von Google Play zu einem Kauf oder Abo, deren Aufbau die Integration (noch) nicht kennt – sie zählen nicht mit.</div>${this._fuerDichUnbekannt(unbekannt)}${unbekannt.slice(0, 20).map((u) => `<div class="zeile"><div><div class="n">${esc(u.betreff)}</div><div class="u">${datum(u.datum)}</div></div></div>`).join("")}` : ""}
+        ${ereignisse.length ? `<h3><ha-icon icon="mdi:email-outline"></ha-icon>Zuletzt gelesene Abo-Mails</h3><div class="klein">Was Google Play dir zuletzt zu deinen Abos geschrieben hat: Kündigung, Probeabo, Erinnerung, neuer Preis, Erstattung.</div>${PebsFuerDich.html("nichts", "Nichts zu tun. Die Liste zeigt nur, was gelesen wurde – in „Abos“ ist es schon eingerechnet. Gibt es etwas zu entscheiden, steht es im Reiter „Hinweise“.")}${ereignisse.map((e) => `<div class="zeile"><div><div class="n">${esc(e.app || e.artikel || "Google Play")}</div><div class="u">${datum(e.datum)} · ${esc(verlaufText(e))}</div></div><div class="b">${ok(e.preis) ? eur(e.preis) : ok(e.betrag) ? eur(e.betrag) : ""}</div></div>`).join("")}` : ""}
         <h3><ha-icon icon="mdi:open-in-new"></ha-icon>Selbst nachsehen</h3>
         <div class="klein googlelinks">${linkListe([["Google Play: Bestellverlauf", LINKS.verlauf], ["Google Play: Abos", LINKS.abos], ["Google-Zahlungscenter", LINKS.zahlungen], ["YouTube: Käufe und Mitgliedschaften", LINKS.youtube], ["PayPal: Aktivitäten", LINKS.paypal]])}</div>
         <div class="klein" style="margin-top:10px">peBs Google Play ${VERSION} · Gelesen wird nur über den peBs Assistenten, gespeichert nur in Home Assistant.</div>`;
@@ -4798,6 +4849,7 @@
 
     _hilfeAllgemein() {
       return this._hilfe("allgemein", "Wichtig zu wissen", [
+      "<b>Kasten „Für dich“ (neu in 1.17):</b> Unter Abschnitten, die nur etwas auflisten, steht jetzt, was das für dich heißt. <b>Grün</b>: nichts zu tun. <b>Blau</b>: freiwillig, wenn du magst. <b>Orange</b>: Hier wartet eine Antwort von dir – mit dem Weg dorthin.",
 "<b>Entscheiden im Persönlichen Assistenten (neu in 1.10):</b> Hinweise (Probeabo endet, Abo verlängert sich, Preisänderung, keine Zahlung mehr) beantwortest du nicht mehr hier, sondern im peBs Assistenten unter „Zu tun“ › „Zu entscheiden“ („Google Play: Hinweise“). Hier steht je Hinweis nur noch eine Zeile mit <b>Im Berater entscheiden</b> – der Tipp springt direkt zu genau diesem Eintrag, dort stehen der ganze Text und die Antworten (Erledigt, Nichts zu tun, Anders beantworten … mit zu prüfen, zu klären, wartet auf Antwort, später, nein – mache ich nicht, ignoriert). Was du dort abhakst, verschwindet auch hier; „Zurück zu Google Play“ führt wieder hierher. „Status selbst festlegen“ am Abo bleibt hier – das ist eine Korrektur, keine Frage. Ohne den Assistenten (oder mit einer Fassung vor 1.114) bleibt alles wie bisher in dieser Karte.",
         "<b>Sprung in den Berater – und genau dorthin zurück (neu mit peBs Assistent 1.126):</b> „Im Berater entscheiden“ und „Im Berater ansehen“ landen genau beim betroffenen Eintrag – auch wenn er dort schon zurückgestellt oder erledigt ist. Er ist umrandet und steht oben im Bild. „Zurück zu Google Play“ und die Zurück-Geste führen in denselben Reiter an dieselbe Stelle – mit allem, was dort aufgeklappt, gefiltert oder gesucht war. Ist der Eintrag im Berater inzwischen erledigt oder zurückgestellt, geht es hier beim nächsten weiter. Gemerkt wird das nur auf diesem Gerät.",
         "<b>Fragezeichen und Zahnrad (neu in 1.9):</b> Alle Erklärungen stehen jetzt hinter dem <b>Fragezeichen</b> rechts über der Karte – immer nur die zu dem, was gerade offen ist, und darunter „Allgemein“. Das <b>Zahnrad</b> daneben öffnet die Einstellungen; bei dieser Karte sind das die Schalter „Im Menü mitzählen“. Der Reiter „Abruf &amp; Hilfe“ heißt jetzt nur noch „Abruf“. Nur die beiden Zeichen öffnen. Der Bereich geht direkt darunter auf (Erklärungen grün, Einstellungen blau umrandet) und lässt sich oben und unten über die Zeile mit dem Pfeil schließen.",

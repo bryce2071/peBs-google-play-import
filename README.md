@@ -56,6 +56,9 @@ Tabs: **Übersicht** (Kacheln, wichtige Hinweise, nächste Termine – Besondere
 **Hinweise** und **Abruf & Hilfe** (Stand, „Jetzt abrufen“, „Alle Mails neu lesen“, nicht erkannte Mails). Jeder
 Tab hat eine zugeklappte Erklärung „So funktioniert's“, die Karte oben „Wichtig zu wissen“.
 
+Unter Listen, die nur etwas zeigen, steht der Kasten **„Für dich“** (ab 1.17): grün = nichts zu tun, blau = freiwillig, orange = eine
+Antwort fehlt, mit dem Weg dorthin.
+
 ## Einrichtung
 
 Voraussetzung ist der peBs Assistent mit eingerichtetem E-Mail-Postfach (das Postfach, in dem die Mails von Google
